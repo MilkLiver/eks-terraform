@@ -1,0 +1,295 @@
+data "aws_region" "current" {}
+
+locals {
+  az_count = length(var.availability_zones)
+
+  public_subnet_cidrs      = length(var.public_subnet_cidrs) > 0 ? var.public_subnet_cidrs : [for index in range(local.az_count) : cidrsubnet(var.vpc_cidr, var.subnet_newbits, index)]
+  private_subnet_cidrs     = length(var.private_subnet_cidrs) > 0 ? var.private_subnet_cidrs : [for index in range(local.az_count) : cidrsubnet(var.vpc_cidr, var.subnet_newbits, index + var.private_subnet_netnum_offset)]
+  nat_gateway_subnet_keys  = var.nat_gateway_strategy == "single" ? [var.availability_zones[0]] : var.availability_zones
+  first_nat_gateway_subnet = var.availability_zones[0]
+}
+
+resource "aws_vpc" "this" {
+  cidr_block           = var.vpc_cidr
+  enable_dns_hostnames = true
+  enable_dns_support   = true
+
+  tags = merge(var.tags, {
+    Name = var.name
+  })
+}
+
+resource "aws_internet_gateway" "this" {
+  vpc_id = aws_vpc.this.id
+
+  tags = merge(var.tags, {
+    Name = "${var.name}-igw"
+  })
+}
+
+resource "aws_subnet" "public" {
+  for_each = { for index, az in var.availability_zones : az => index }
+
+  vpc_id                  = aws_vpc.this.id
+  availability_zone       = each.key
+  cidr_block              = local.public_subnet_cidrs[each.value]
+  map_public_ip_on_launch = false
+
+  tags = merge(var.tags, {
+    Name                                        = "${var.name}-public-${each.key}"
+    "kubernetes.io/cluster/${var.cluster_name}" = "shared"
+    "kubernetes.io/role/elb"                    = "1"
+  })
+}
+
+resource "aws_subnet" "private" {
+  for_each = { for index, az in var.availability_zones : az => index }
+
+  vpc_id                  = aws_vpc.this.id
+  availability_zone       = each.key
+  cidr_block              = local.private_subnet_cidrs[each.value]
+  map_public_ip_on_launch = false
+
+  tags = merge(var.tags, {
+    Name                                        = "${var.name}-private-${each.key}"
+    "kubernetes.io/cluster/${var.cluster_name}" = "shared"
+    "kubernetes.io/role/internal-elb"           = "1"
+    "karpenter.sh/discovery"                    = var.cluster_name
+  })
+}
+
+resource "aws_route_table" "public" {
+  vpc_id = aws_vpc.this.id
+
+  tags = merge(var.tags, {
+    Name = "${var.name}-public"
+  })
+}
+
+resource "aws_route" "public_internet" {
+  route_table_id         = aws_route_table.public.id
+  destination_cidr_block = "0.0.0.0/0"
+  gateway_id             = aws_internet_gateway.this.id
+}
+
+resource "aws_route_table_association" "public" {
+  for_each = aws_subnet.public
+
+  subnet_id      = each.value.id
+  route_table_id = aws_route_table.public.id
+}
+
+resource "aws_eip" "nat" {
+  for_each = var.enable_nat_gateway ? { for az in local.nat_gateway_subnet_keys : az => aws_subnet.public[az] } : {}
+
+  domain = "vpc"
+
+  tags = merge(var.tags, {
+    Name = "${var.name}-nat-${each.key}"
+  })
+}
+
+resource "aws_nat_gateway" "this" {
+  for_each = var.enable_nat_gateway ? { for az in local.nat_gateway_subnet_keys : az => aws_subnet.public[az] } : {}
+
+  allocation_id = aws_eip.nat[each.key].id
+  subnet_id     = each.value.id
+
+  tags = merge(var.tags, {
+    Name = "${var.name}-nat-${each.key}"
+  })
+
+  depends_on = [aws_internet_gateway.this]
+}
+
+resource "aws_route_table" "private" {
+  for_each = aws_subnet.private
+
+  vpc_id = aws_vpc.this.id
+
+  tags = merge(var.tags, {
+    Name = "${var.name}-private-${each.key}"
+  })
+}
+
+resource "aws_route" "private_nat" {
+  for_each = var.enable_nat_gateway ? aws_route_table.private : {}
+
+  route_table_id         = each.value.id
+  destination_cidr_block = "0.0.0.0/0"
+  nat_gateway_id         = aws_nat_gateway.this[var.nat_gateway_strategy == "single" ? local.first_nat_gateway_subnet : each.key].id
+}
+
+resource "aws_route_table_association" "private" {
+  for_each = aws_subnet.private
+
+  subnet_id      = each.value.id
+  route_table_id = aws_route_table.private[each.key].id
+}
+
+resource "aws_security_group" "vpc_endpoints" {
+  count = var.enable_vpc_endpoints ? 1 : 0
+
+  name        = "${var.name}-vpce"
+  description = "Allow HTTPS from inside the VPC to interface endpoints"
+  vpc_id      = aws_vpc.this.id
+
+  ingress {
+    description = "HTTPS from VPC"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = [aws_vpc.this.cidr_block]
+  }
+
+  egress {
+    description = "All outbound"
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = merge(var.tags, {
+    Name = "${var.name}-vpce"
+  })
+}
+
+resource "aws_vpc_endpoint" "interface" {
+  for_each = var.enable_vpc_endpoints ? var.interface_endpoint_services : []
+
+  vpc_id              = aws_vpc.this.id
+  service_name        = "com.amazonaws.${data.aws_region.current.name}.${each.key}"
+  vpc_endpoint_type   = "Interface"
+  subnet_ids          = values(aws_subnet.private)[*].id
+  security_group_ids  = [aws_security_group.vpc_endpoints[0].id]
+  private_dns_enabled = true
+
+  tags = merge(var.tags, {
+    Name = "${var.name}-${replace(each.key, ".", "-")}-vpce"
+  })
+}
+
+resource "aws_vpc_endpoint" "s3" {
+  count = var.enable_vpc_endpoints ? 1 : 0
+
+  vpc_id            = aws_vpc.this.id
+  service_name      = "com.amazonaws.${data.aws_region.current.name}.s3"
+  vpc_endpoint_type = "Gateway"
+  route_table_ids   = values(aws_route_table.private)[*].id
+
+  tags = merge(var.tags, {
+    Name = "${var.name}-s3-vpce"
+  })
+}
+
+data "aws_ami" "amazon_linux" {
+  count       = var.enable_ssm_bastion ? 1 : 0
+  most_recent = true
+  owners      = ["amazon"]
+
+  filter {
+    name   = "name"
+    values = ["al2023-ami-*-x86_64"]
+  }
+}
+
+resource "aws_iam_role" "bastion" {
+  count = var.enable_ssm_bastion ? 1 : 0
+
+  name = "${var.name}-ssm-bastion"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Principal = {
+        Service = "ec2.amazonaws.com"
+      }
+      Action = "sts:AssumeRole"
+    }]
+  })
+
+  tags = var.tags
+}
+
+resource "aws_iam_role_policy_attachment" "bastion_ssm" {
+  count = var.enable_ssm_bastion ? 1 : 0
+
+  role       = aws_iam_role.bastion[0].name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
+
+resource "aws_iam_instance_profile" "bastion" {
+  count = var.enable_ssm_bastion ? 1 : 0
+
+  name = "${var.name}-ssm-bastion"
+  role = aws_iam_role.bastion[0].name
+}
+
+resource "aws_security_group" "bastion" {
+  count = var.enable_ssm_bastion ? 1 : 0
+
+  name        = "${var.name}-ssm-bastion"
+  description = "SSM-only bastion without inbound access"
+  vpc_id      = aws_vpc.this.id
+
+  egress {
+    description = "All outbound"
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = merge(var.tags, {
+    Name = "${var.name}-ssm-bastion"
+  })
+}
+
+resource "aws_instance" "bastion" {
+  count = var.enable_ssm_bastion ? 1 : 0
+
+  ami                         = data.aws_ami.amazon_linux[0].id
+  instance_type               = var.bastion_instance_type
+  subnet_id                   = values(aws_subnet.private)[0].id
+  vpc_security_group_ids      = [aws_security_group.bastion[0].id]
+  iam_instance_profile        = aws_iam_instance_profile.bastion[0].name
+  associate_public_ip_address = false
+  user_data_replace_on_change = true
+
+  user_data = <<-EOF
+    #!/bin/bash
+    set -euo pipefail
+
+    LOG_FILE="/var/log/eks-platform-bootstrap.log"
+    exec > >(tee -a "$LOG_FILE") 2>&1
+
+    echo "$(date -Is) Ensuring amazon-ssm-agent is installed and running"
+
+    if ! rpm -q amazon-ssm-agent >/dev/null 2>&1; then
+      dnf install -y amazon-ssm-agent
+    fi
+
+    systemctl enable amazon-ssm-agent
+    systemctl restart amazon-ssm-agent
+
+    echo "$(date -Is) amazon-ssm-agent bootstrap completed"
+  EOF
+
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 1
+  }
+
+  root_block_device {
+    encrypted   = true
+    volume_size = var.bastion_root_volume_size
+    volume_type = "gp3"
+  }
+
+  tags = merge(var.tags, {
+    Name = "${var.name}-ssm-bastion"
+  })
+}

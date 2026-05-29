@@ -1,0 +1,34 @@
+# Terraform working directories and generated plans/state
+**/.terraform/*
+!**/.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+
+# Local/account-specific Terraform inputs
+terraform.tfvars
+terraform.tfvars.json
+*.auto.tfvars
+*.auto.tfvars.json
+!*.tfvars.example
+backend.hcl
+
+# Terraform local overrides
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# Local validation artifacts
+.tmp/
+*.kubeconfig
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

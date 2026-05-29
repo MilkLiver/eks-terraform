@@ -1,0 +1,5 @@
+# Copy this file to backend.tf only when this stack should use S3 remote state.
+# Keep it absent to use Terraform's default local state backend.
+terraform {
+  backend "s3" {}
+}
