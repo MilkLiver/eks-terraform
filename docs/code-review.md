@@ -49,5 +49,11 @@ Well-structured private EKS platform with a sensible core/addons split, IRSA, KM
 
 - [x] Code review completed
 - [x] Blocking access-management issue addressed
+- [x] Pull request reviewed and merged for v1.0.0
 - [ ] Populate real `cluster_admin_principal_arns` before first apply
 - [ ] Run `terraform validate` in `environments/dev/core`, `addons`, and `state-backend` before production use
+
+## Review Sign-off
+
+**Status:** Approved with comments for v1.0.0  
+**Scope:** Initial platform import with pre-release fixes for cluster admin validation and README apply-order clarity.
