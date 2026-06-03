@@ -54,6 +54,36 @@ The EKS cluster API endpoint is private-only. Run `stacks/addons` from one of th
 
 When `enable_bastion_cluster_admin_access = true`, the bastion is also prepared for direct operations: user data installs `awscli` and `kubectl`, grants the bastion role EKS access through Terraform, and writes `/etc/eks-platform/kubeconfig` when the cluster is reachable.
 
+## AWS Tags
+
+AWS labels are implemented as AWS resource tags. Tweak them in the environment
+variable files, for example `environments/dev/core.tfvars`.
+
+Standard tags:
+
+- `Project`: from `project`
+- `ProjectId`: from `project_id` when set
+- `Environment`: from `environment`
+- `ManagedBy`: always `terraform`
+- `Purpose`: used by the optional state backend as `terraform-state`
+
+Add more tags with the `tags` map:
+
+```hcl
+project    = "eks-platform"
+project_id = "EKS-PLATFORM-DEV"
+
+tags = {
+  Owner      = "platform-team"
+  CostCenter = "engineering"
+}
+```
+
+The AWS provider `default_tags` applies these to taggable AWS resources, and
+modules also receive the same tag map explicitly. Service-created or attachment
+resources that do not support tags will not show tags in AWS; the EKS-managed
+cluster primary security group is explicitly tagged by Terraform.
+
 ## Recommended Apply
 
 1. Configure AWS credentials and choose a region.

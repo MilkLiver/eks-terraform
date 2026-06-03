@@ -10,6 +10,12 @@ variable "project" {
   default     = "eks-platform"
 }
 
+variable "project_id" {
+  description = "Optional project identifier applied to AWS resources as the ProjectId tag. Use this for internal project, chargeback, CMDB, or portfolio IDs."
+  type        = string
+  default     = null
+}
+
 variable "environment" {
   description = "Environment name."
   type        = string

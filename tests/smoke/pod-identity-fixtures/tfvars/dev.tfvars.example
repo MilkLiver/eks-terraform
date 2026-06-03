@@ -1,5 +1,6 @@
 aws_region  = "ap-northeast-1"
 project     = "eks-platform"
+project_id  = "EKS-PLATFORM-DEV"
 environment = "dev"
 
 cluster_name = "eks-platform-dev"

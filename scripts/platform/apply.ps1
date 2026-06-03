@@ -52,6 +52,10 @@ kubernetes_api_endpoint_override = "https://127.0.0.1:$LocalPort"
 kubernetes_api_skip_tls_verify   = true
 "@
 
+  if ($Outputs.project_id.value) {
+    $content = $content -replace "project     = `"$($Outputs.project.value)`"", "project     = `"$($Outputs.project.value)`"$([Environment]::NewLine)project_id  = `"$($Outputs.project_id.value)`""
+  }
+
   if ($Outputs.cluster_admin_role_arn.value) {
     $content += [Environment]::NewLine
     $content += "kubernetes_auth_role_arn         = `"$($Outputs.cluster_admin_role_arn.value)`"$([Environment]::NewLine)"

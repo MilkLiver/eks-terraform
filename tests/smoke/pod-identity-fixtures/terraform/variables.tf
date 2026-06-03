@@ -10,6 +10,12 @@ variable "project" {
   default     = "eks-platform"
 }
 
+variable "project_id" {
+  description = "Optional project identifier applied to AWS smoke-test resources as the ProjectId tag."
+  type        = string
+  default     = null
+}
+
 variable "environment" {
   description = "Environment name."
   type        = string

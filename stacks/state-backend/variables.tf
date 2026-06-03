@@ -10,6 +10,18 @@ variable "project" {
   default     = "eks-platform"
 }
 
+variable "project_id" {
+  description = "Optional project identifier applied to AWS resources as the ProjectId tag. Use this for internal project, chargeback, CMDB, or portfolio IDs."
+  type        = string
+  default     = null
+}
+
+variable "environment" {
+  description = "Optional environment name applied as the Environment tag for state resources. Leave null when one state backend is shared by multiple environments."
+  type        = string
+  default     = null
+}
+
 variable "enable_state_backend" {
   description = "Whether to create S3/KMS resources for remote Terraform state."
   type        = bool

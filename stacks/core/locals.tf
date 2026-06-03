@@ -7,6 +7,9 @@ locals {
       Environment = var.environment
       ManagedBy   = "terraform"
     },
+    var.project_id == null ? {} : {
+      ProjectId = var.project_id
+    },
     var.tags
   )
 }

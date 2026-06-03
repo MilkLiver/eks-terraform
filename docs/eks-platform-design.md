@@ -148,6 +148,46 @@ sequenceDiagram
 - VPC endpoints are enabled by default for AWS service access from private subnets.
 - NAT defaults to one gateway per AZ for high availability. Non-production environments can set `nat_gateway_strategy = "single"` to lower fixed NAT cost.
 
+## AWS Tagging Strategy
+
+AWS labels are represented by AWS resource tags and are configured from
+environment variable files.
+
+Core and addons resources inherit:
+
+- `Project` from `project`
+- `ProjectId` from `project_id` when set
+- `Environment` from `environment`
+- `ManagedBy = terraform`
+
+The optional state backend inherits:
+
+- `Project` from `project`
+- `ProjectId` from `project_id` when set
+- `Environment` from `environment` when set
+- `ManagedBy = terraform`
+- `Purpose = terraform-state`
+
+Teams can add or override tags through the `tags` map in each environment
+tfvars file:
+
+```hcl
+project    = "eks-platform"
+project_id = "EKS-PLATFORM-DEV"
+
+tags = {
+  Owner      = "platform-team"
+  CostCenter = "engineering"
+}
+```
+
+The root modules configure AWS provider `default_tags`, and child modules also
+receive the merged tag map. Most AWS resources created by this project are
+taggable and inherit these values. Some service attachment resources do not
+support tags; where AWS creates resources indirectly, this project tags what can
+be addressed explicitly, including the EKS-managed cluster primary security
+group.
+
 ## Security
 
 - EKS secrets are encrypted with a dedicated KMS key.

@@ -22,6 +22,11 @@ Copy the relevant `.tfvars.example` file to `.tfvars` for local use. Real
 `*.tfvars` files are ignored by git, including smoke fixture tfvars that may
 contain account-specific role ARNs.
 
+Set `project`, optional `project_id`, `environment`, and `tags` in these files
+to control AWS resource tags for ownership, chargeback, and inventory. The
+platform uses AWS provider `default_tags`, so taggable AWS resources inherit
+these values automatically.
+
 ## One-Command Apply
 
 The recommended workstation flow is:

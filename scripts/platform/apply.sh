@@ -55,6 +55,7 @@ fi
 
 cluster_name="$(core_output cluster_name)"
 project="$(core_output project)"
+project_id="$(optional_core_output project_id)"
 vpc_id="$(core_output vpc_id)"
 oidc_arn="$(core_output cluster_oidc_provider_arn)"
 oidc_url="$(core_output cluster_oidc_provider_url)"
@@ -80,6 +81,18 @@ efs_file_system_id        = "$efs_id"
 kubernetes_api_endpoint_override = "https://127.0.0.1:$local_port"
 kubernetes_api_skip_tls_verify   = true
 EOF
+
+if [[ -n "$project_id" && "$project_id" != "None" && "$project_id" != "null" ]]; then
+  temp_tfvars="$(mktemp)"
+  awk -v project_id="$project_id" '
+    /^environment = / && !done {
+      print "project_id  = \"" project_id "\""
+      done = 1
+    }
+    { print }
+  ' "$generated_tfvars" > "$temp_tfvars"
+  mv "$temp_tfvars" "$generated_tfvars"
+fi
 
 if [[ -n "$admin_role" && "$admin_role" != "None" ]]; then
   printf 'kubernetes_auth_role_arn         = "%s"\n' "$admin_role" >> "$generated_tfvars"
