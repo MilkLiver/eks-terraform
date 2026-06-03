@@ -4,15 +4,20 @@
 *.tfstate
 *.tfstate.*
 *.tfplan
+**/tfplan*
 crash.log
 crash.*.log
 
 # Local/account-specific Terraform inputs
 terraform.tfvars
 terraform.tfvars.json
+environments/**/*.tfvars
+**/*.tfvars
+**/*generated.tfvars
 *.auto.tfvars
 *.auto.tfvars.json
 !*.tfvars.example
+!**/*.tfvars.example
 backend.hcl
 
 # Terraform local overrides
@@ -26,6 +31,7 @@ terraform.rc
 # Local validation artifacts
 .tmp/
 *.kubeconfig
+reports/
 
 # OS/editor noise
 .DS_Store

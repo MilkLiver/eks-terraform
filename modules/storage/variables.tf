@@ -3,19 +3,14 @@ variable "name" {
   description = "Name prefix."
 }
 
-variable "vpc_id" {
-  type        = string
-  description = "VPC ID."
-}
-
 variable "private_subnet_ids" {
   type        = list(string)
   description = "Private subnet IDs for EFS mount targets."
 }
 
-variable "node_security_group_id" {
+variable "efs_security_group_id" {
   type        = string
-  description = "Security group attached to EKS nodes."
+  description = "Security group ID attached to EFS mount targets."
 }
 
 variable "cluster_name" {

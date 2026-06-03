@@ -7,6 +7,7 @@ locals {
   private_subnet_cidrs     = length(var.private_subnet_cidrs) > 0 ? var.private_subnet_cidrs : [for index in range(local.az_count) : cidrsubnet(var.vpc_cidr, var.subnet_newbits, index + var.private_subnet_netnum_offset)]
   nat_gateway_subnet_keys  = var.nat_gateway_strategy == "single" ? [var.availability_zones[0]] : var.availability_zones
   first_nat_gateway_subnet = var.availability_zones[0]
+  bastion_eks_region       = coalesce(var.bastion_eks_region, data.aws_region.current.name)
 }
 
 resource "aws_vpc" "this" {
@@ -220,6 +221,24 @@ resource "aws_iam_role_policy_attachment" "bastion_ssm" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
+data "aws_iam_policy_document" "bastion_eks_describe_cluster" {
+  count = var.enable_ssm_bastion && length(var.bastion_eks_describe_cluster_arns) > 0 ? 1 : 0
+
+  statement {
+    effect    = "Allow"
+    actions   = ["eks:DescribeCluster"]
+    resources = var.bastion_eks_describe_cluster_arns
+  }
+}
+
+resource "aws_iam_role_policy" "bastion_eks_describe_cluster" {
+  count = var.enable_ssm_bastion && length(var.bastion_eks_describe_cluster_arns) > 0 ? 1 : 0
+
+  name   = "${var.name}-ssm-bastion-describe-eks"
+  role   = aws_iam_role.bastion[0].id
+  policy = data.aws_iam_policy_document.bastion_eks_describe_cluster[0].json
+}
+
 resource "aws_iam_instance_profile" "bastion" {
   count = var.enable_ssm_bastion ? 1 : 0
 
@@ -258,24 +277,13 @@ resource "aws_instance" "bastion" {
   associate_public_ip_address = false
   user_data_replace_on_change = true
 
-  user_data = <<-EOF
-    #!/bin/bash
-    set -euo pipefail
-
-    LOG_FILE="/var/log/eks-platform-bootstrap.log"
-    exec > >(tee -a "$LOG_FILE") 2>&1
-
-    echo "$(date -Is) Ensuring amazon-ssm-agent is installed and running"
-
-    if ! rpm -q amazon-ssm-agent >/dev/null 2>&1; then
-      dnf install -y amazon-ssm-agent
-    fi
-
-    systemctl enable amazon-ssm-agent
-    systemctl restart amazon-ssm-agent
-
-    echo "$(date -Is) amazon-ssm-agent bootstrap completed"
-  EOF
+  user_data = templatefile("${path.module}/templates/bastion-user-data.sh.tftpl", {
+    kubectl_version             = var.bastion_kubectl_version
+    eks_cluster_name            = var.bastion_eks_cluster_name != null ? var.bastion_eks_cluster_name : ""
+    aws_region                  = local.bastion_eks_region
+    kubernetes_auth_role_arn    = var.bastion_kubernetes_auth_role_arn != null ? var.bastion_kubernetes_auth_role_arn : ""
+    kubectl_fallback_s3_release = "2025-08-03"
+  })
 
   metadata_options {
     http_endpoint               = "enabled"

@@ -1,0 +1,38 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: aws-service-role-smoke-caller
+  namespace: pod-identity-smoke-test
+  labels:
+    test.eks-platform.io/capability: pod-identity-service-role
+spec:
+  restartPolicy: Never
+  serviceAccountName: aws-caller
+  containers:
+    - name: aws-cli
+      image: public.ecr.aws/aws-cli/aws-cli:latest
+      imagePullPolicy: IfNotPresent
+      env:
+        - name: AWS_DEFAULT_REGION
+          value: ap-northeast-1
+        - name: CLUSTER_NAME
+          value: eks-platform-dev
+      command:
+        - /bin/bash
+        - -c
+        - |
+          set -euo pipefail
+          aws sts get-caller-identity --query Arn --output text | tee /tmp/caller-arn
+          grep -q "assumed-role" /tmp/caller-arn
+          printf 'assumed-role-arn=%s\n' "$(cat /tmp/caller-arn)"
+          END_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          START_TIME="$(date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%SZ)"
+          METRIC_QUERY="[{\"Id\":\"nodecpu\",\"Expression\":\"SEARCH('{ContainerInsights,ClusterName} MetricName=\\\"node_cpu_utilization\\\" ClusterName=\\\"${CLUSTER_NAME}\\\"', 'Average', 300)\",\"ReturnData\":true}]"
+          aws cloudwatch get-metric-data \
+            --start-time "${START_TIME}" \
+            --end-time "${END_TIME}" \
+            --metric-data-queries "${METRIC_QUERY}" \
+            --query 'MetricDataResults[].{Id:Id,Label:Label,Value:Values[0],Timestamp:Timestamps[0]}' \
+            --output table | tee /tmp/cloudwatch-metric-data
+          grep -Eq '[0-9]+([.][0-9]+)?' /tmp/cloudwatch-metric-data
+          echo "pod-identity-role-ok"

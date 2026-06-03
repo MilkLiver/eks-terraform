@@ -19,8 +19,8 @@ Terraform backend configuration cannot use variables, `count`, or conditionals. 
 
 This repository handles that in two parts:
 
-1. `environments/state-backend` optionally creates the S3 bucket and KMS key.
-2. `backend.s3.tf.example` and `backend.hcl.example` files are provided for `core` and `addons`. When remote state is approved, copy/fill these values and run `terraform init -backend-config=backend.hcl`.
+1. `stacks/state-backend` optionally creates the S3 bucket and KMS key.
+2. `backend.s3.tf.example` and `backend.hcl.example` files are provided in each stack directory. When remote state is approved, copy/fill these values and run `terraform init -backend-config=backend.hcl`.
 
 ## Default Mode
 
@@ -38,8 +38,7 @@ These steps create AWS resources and must wait for explicit approval.
 1. Copy the example variables:
 
 ```bash
-cd environments/state-backend
-cp terraform.tfvars.example terraform.tfvars
+cp environments/dev/state-backend.tfvars.example environments/dev/state-backend.tfvars
 ```
 
 2. Choose a globally unique `state_bucket_name`.
@@ -47,38 +46,35 @@ cp terraform.tfvars.example terraform.tfvars
 4. After approval, run:
 
 ```bash
-terraform init
-terraform plan
-terraform apply
+./scripts/terraform/run.sh --environment dev --stack state-backend --action init
+./scripts/terraform/run.sh --environment dev --stack state-backend --action plan --plan-file tfplan
+./scripts/terraform/run.sh --environment dev --stack state-backend --action apply --plan-file tfplan
 ```
 
 5. Enable the S3 backend block for each stack that should use remote state:
 
 ```bash
-cp environments/dev/core/backend.s3.tf.example environments/dev/core/backend.tf
-cp environments/dev/addons/backend.s3.tf.example environments/dev/addons/backend.tf
+cp stacks/core/backend.s3.tf.example stacks/core/backend.tf
+cp stacks/addons/backend.s3.tf.example stacks/addons/backend.tf
 ```
 
 6. Copy the generated backend config output into:
 
 ```text
-environments/dev/core/backend.hcl
-environments/dev/addons/backend.hcl
+stacks/core/backend.hcl
+stacks/addons/backend.hcl
 ```
 
 7. Enable remote state per stack after approval:
 
 ```bash
-cd environments/dev/core
-terraform init -backend-config=backend.hcl
-
-cd ../addons
-terraform init -backend-config=backend.hcl
+terraform -chdir=stacks/core init -backend-config=backend.hcl
+terraform -chdir=stacks/addons init -backend-config=backend.hcl
 ```
 
 ## Disable Remote State Creation
 
-Set this in `environments/state-backend/terraform.tfvars`:
+Set this in `environments/dev/state-backend.tfvars`:
 
 ```hcl
 enable_state_backend = false

@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: parameter-store-reader-smoke
+  namespace: parameter-store-smoke-test
+  labels:
+    test.eks-platform.io/capability: parameter-store-pod-identity
+spec:
+  restartPolicy: Never
+  serviceAccountName: parameter-reader
+  containers:
+    - name: aws-cli
+      image: public.ecr.aws/aws-cli/aws-cli:latest
+      env:
+        - name: AWS_REGION
+          value: ap-northeast-1
+        - name: PARAMETER_NAME
+          value: /eks-platform/dev/smoke/parameter-store
+      command:
+        - /bin/sh
+        - -c
+        - |
+          set -eu
+          aws ssm get-parameter \
+            --name "${PARAMETER_NAME}" \
+            --with-decryption \
+            --query 'Parameter.Value' \
+            --output text >/tmp/parameter-value
+          test -s /tmp/parameter-value
+          printf 'parameter-store-value=%s\n' "$(cat /tmp/parameter-value)"
+          echo parameter-store-ok

@@ -1,0 +1,96 @@
+#!/bin/bash
+set -euo pipefail
+
+LOG_FILE="/var/log/eks-platform-bootstrap.log"
+exec > >(tee -a "$LOG_FILE") 2>&1
+
+KUBECTL_VERSION="${kubectl_version}"
+EKS_CLUSTER_NAME="${eks_cluster_name}"
+AWS_REGION="${aws_region}"
+KUBERNETES_AUTH_ROLE_ARN="${kubernetes_auth_role_arn}"
+
+echo "$(date -Is) Ensuring bastion base tools are installed"
+
+dnf install -y ca-certificates unzip
+
+if ! command -v aws >/dev/null 2>&1; then
+  dnf install -y awscli-2 || dnf install -y awscli
+fi
+
+if ! rpm -q amazon-ssm-agent >/dev/null 2>&1; then
+  dnf install -y amazon-ssm-agent
+fi
+
+systemctl enable amazon-ssm-agent
+systemctl restart amazon-ssm-agent
+
+case "$(uname -m)" in
+  x86_64) KUBECTL_ARCH="amd64" ;;
+  aarch64) KUBECTL_ARCH="arm64" ;;
+  *) echo "Unsupported architecture for kubectl: $(uname -m)" >&2; exit 1 ;;
+esac
+
+CURRENT_KUBECTL_VERSION=""
+if command -v kubectl >/dev/null 2>&1; then
+  CURRENT_KUBECTL_VERSION="$(kubectl version --client=true 2>/dev/null | awk '/Client Version:/ { print $3 }' | sed 's/^v//')"
+fi
+
+if [ "$CURRENT_KUBECTL_VERSION" != "$KUBECTL_VERSION" ]; then
+  echo "$(date -Is) Installing kubectl v$KUBECTL_VERSION"
+  if ! curl -fsSLo /tmp/kubectl "https://dl.k8s.io/release/v$KUBECTL_VERSION/bin/linux/$KUBECTL_ARCH/kubectl"; then
+    curl -fsSLo /tmp/kubectl "https://s3.us-west-2.amazonaws.com/amazon-eks/$KUBECTL_VERSION/${kubectl_fallback_s3_release}/bin/linux/$KUBECTL_ARCH/kubectl"
+  fi
+  if curl -fsSLo /tmp/kubectl.sha256 "https://dl.k8s.io/release/v$KUBECTL_VERSION/bin/linux/$KUBECTL_ARCH/kubectl.sha256"; then
+    echo "$(cat /tmp/kubectl.sha256)  /tmp/kubectl" | sha256sum --check
+  fi
+  install -o root -g root -m 0755 /tmp/kubectl /usr/local/bin/kubectl
+  rm -f /tmp/kubectl /tmp/kubectl.sha256
+fi
+
+mkdir -p /etc/eks-platform
+cat >/usr/local/bin/eks-platform-kubeconfig <<'SCRIPT'
+#!/bin/bash
+set -euo pipefail
+AWS_REGION="${aws_region}"
+EKS_CLUSTER_NAME="${eks_cluster_name}"
+KUBERNETES_AUTH_ROLE_ARN="${kubernetes_auth_role_arn}"
+ARGS=(eks update-kubeconfig --region "$AWS_REGION" --name "$EKS_CLUSTER_NAME" --kubeconfig /etc/eks-platform/kubeconfig)
+if [ -n "$KUBERNETES_AUTH_ROLE_ARN" ]; then
+  ARGS+=(--role-arn "$KUBERNETES_AUTH_ROLE_ARN")
+fi
+aws "$${ARGS[@]}"
+chmod 0644 /etc/eks-platform/kubeconfig
+echo "Kubeconfig written to /etc/eks-platform/kubeconfig"
+
+cat >/etc/profile.d/eks-platform-kubeconfig.sh <<'PROFILE'
+export KUBECONFIG=/etc/eks-platform/kubeconfig
+PROFILE
+chmod 0644 /etc/profile.d/eks-platform-kubeconfig.sh
+
+mkdir -p /root/.kube
+cp /etc/eks-platform/kubeconfig /root/.kube/config
+chmod 0600 /root/.kube/config
+
+if id ec2-user >/dev/null 2>&1; then
+  mkdir -p /home/ec2-user/.kube
+  cp /etc/eks-platform/kubeconfig /home/ec2-user/.kube/config
+  chown -R ec2-user:ec2-user /home/ec2-user/.kube
+  chmod 0600 /home/ec2-user/.kube/config
+fi
+
+echo "Default kubeconfig installed for root and ec2-user"
+SCRIPT
+chmod 0755 /usr/local/bin/eks-platform-kubeconfig
+
+if [ -n "$EKS_CLUSTER_NAME" ]; then
+  echo "$(date -Is) Attempting EKS kubeconfig bootstrap for $EKS_CLUSTER_NAME"
+  for attempt in $(seq 1 60); do
+    if /usr/local/bin/eks-platform-kubeconfig; then
+      break
+    fi
+    echo "$(date -Is) EKS kubeconfig bootstrap attempt $attempt failed; retrying"
+    sleep 30
+  done
+fi
+
+echo "$(date -Is) bastion bootstrap completed"

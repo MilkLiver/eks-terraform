@@ -118,6 +118,36 @@ variable "bastion_root_volume_size" {
   default     = 30
 }
 
+variable "bastion_kubectl_version" {
+  type        = string
+  description = "kubectl version installed on the SSM bastion. Use the full Kubernetes patch version, for example 1.35.2."
+  default     = "1.35.2"
+}
+
+variable "bastion_eks_cluster_name" {
+  type        = string
+  description = "Optional EKS cluster name used to bootstrap kubeconfig on the SSM bastion."
+  default     = null
+}
+
+variable "bastion_eks_region" {
+  type        = string
+  description = "Optional EKS cluster region used to bootstrap kubeconfig on the SSM bastion. Defaults to the provider region."
+  default     = null
+}
+
+variable "bastion_eks_describe_cluster_arns" {
+  type        = list(string)
+  description = "EKS cluster ARNs the SSM bastion role can describe for kubeconfig bootstrap."
+  default     = []
+}
+
+variable "bastion_kubernetes_auth_role_arn" {
+  type        = string
+  description = "Optional IAM role ARN that kubectl on the bastion should assume through the kubeconfig exec plugin."
+  default     = null
+}
+
 variable "tags" {
   type        = map(string)
   description = "Tags."

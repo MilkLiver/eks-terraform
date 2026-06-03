@@ -1,0 +1,17 @@
+# Example Codex project configuration kept in the generic agent framework area.
+# If a specific tool requires its own config path, copy this example there only
+# after confirming it matches your local/team workflow.
+# Keep credentials, provider auth, notification, and telemetry routing in user-level config unless explicitly supported.
+
+# Prefer conservative defaults for infrastructure repositories.
+# Exact available values can vary by Codex version; verify with the current Codex configuration reference.
+
+# Example intent-only settings:
+# approval_policy = "on-request"
+# sandbox_mode = "workspace-write"
+
+# Recommended practice:
+# - Keep personal defaults in user-level tool config
+# - Keep repo-specific safe examples in .agents/config
+# - Do not commit machine-local secrets or tokens
+# - Use profiles for different trust levels such as readonly, local-dev, trusted-infra
