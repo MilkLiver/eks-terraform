@@ -19,6 +19,14 @@ tests/smoke/
       cleanup-linux.sh
       run-windows.ps1
       cleanup-windows.ps1
+  shared-alb-ingress/
+    manifests/
+      shared-alb-ingress-smoke.yaml
+    scripts/
+      run-linux.sh
+      cleanup-linux.sh
+      run-windows.ps1
+      cleanup-windows.ps1
   storageclass/
     manifests/
       storageclass-pv-smoke.yaml
@@ -81,6 +89,46 @@ Windows PowerShell:
 ```
 
 The ingress creates an internet-facing ALB for HTTP testing. Delete it after validation.
+
+## Shared ALB Ingress
+
+This validates that two extra nginx services can share one ALB through AWS Load
+Balancer Controller IngressGroup annotations. The original single-service
+`ingress` smoke test remains separate and unchanged.
+
+Linux:
+
+```bash
+./scripts/smoke/run.sh --environment dev --test shared-alb-ingress --action run
+./scripts/smoke/run.sh --environment dev --test shared-alb-ingress --action cleanup
+```
+
+Windows PowerShell:
+
+```powershell
+.\scripts\smoke\run.ps1 -Environment dev -Test shared-alb-ingress -Action run
+.\scripts\smoke\run.ps1 -Environment dev -Test shared-alb-ingress -Action cleanup
+```
+
+Expected output:
+
+```text
+shared-alb-dns=<alb-dns-name>
+service-a-url=http://<alb-dns-name>/service-a
+service-b-url=http://<alb-dns-name>/service-b
+shared-alb-ingress-ok
+```
+
+The test creates two namespaces and two Ingress resources with the same
+`alb.ingress.kubernetes.io/group.name`. It confirms both Ingress resources
+receive the same ALB DNS name, then confirms `/service-a` and `/service-b`
+both return the nginx default page.
+
+The public paths are rewritten at the ALB listener rule level to each backend
+service's `/` path by using
+`alb.ingress.kubernetes.io/transforms.<serviceName>`. This requires an AWS Load
+Balancer Controller version that supports URL rewrite transforms. Delete it
+after validation.
 
 ## StorageClass
 

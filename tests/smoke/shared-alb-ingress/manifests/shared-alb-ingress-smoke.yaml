@@ -1,0 +1,169 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shared-alb-ingress-smoke-a
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shared-alb-ingress-smoke-b
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shared-alb-service-a
+  namespace: shared-alb-ingress-smoke-a
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: shared-alb-service-a
+  template:
+    metadata:
+      labels:
+        app: shared-alb-service-a
+        test.eks-platform.io/capability: shared-alb-ingress
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 5
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shared-alb-service-b
+  namespace: shared-alb-ingress-smoke-b
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: shared-alb-service-b
+  template:
+    metadata:
+      labels:
+        app: shared-alb-service-b
+        test.eks-platform.io/capability: shared-alb-ingress
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: shared-alb-service-a
+  namespace: shared-alb-ingress-smoke-a
+spec:
+  type: ClusterIP
+  selector:
+    app: shared-alb-service-a
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: shared-alb-service-b
+  namespace: shared-alb-ingress-smoke-b
+spec:
+  type: ClusterIP
+  selector:
+    app: shared-alb-service-b
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: shared-alb-service-a
+  namespace: shared-alb-ingress-smoke-a
+  annotations:
+    alb.ingress.kubernetes.io/group.name: smoke-shared-public
+    alb.ingress.kubernetes.io/group.order: "10"
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80}]'
+    alb.ingress.kubernetes.io/transforms.shared-alb-service-a: >
+      [
+        {
+          "type": "url-rewrite",
+          "urlRewriteConfig": {
+            "rewrites": [
+              {
+                "regex": "^/service-a/?$",
+                "replace": "/"
+              }
+            ]
+          }
+        }
+      ]
+spec:
+  ingressClassName: alb
+  rules:
+    - http:
+        paths:
+          - path: /service-a
+            pathType: Prefix
+            backend:
+              service:
+                name: shared-alb-service-a
+                port:
+                  number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: shared-alb-service-b
+  namespace: shared-alb-ingress-smoke-b
+  annotations:
+    alb.ingress.kubernetes.io/group.name: smoke-shared-public
+    alb.ingress.kubernetes.io/group.order: "20"
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80}]'
+    alb.ingress.kubernetes.io/transforms.shared-alb-service-b: >
+      [
+        {
+          "type": "url-rewrite",
+          "urlRewriteConfig": {
+            "rewrites": [
+              {
+                "regex": "^/service-b/?$",
+                "replace": "/"
+              }
+            ]
+          }
+        }
+      ]
+spec:
+  ingressClassName: alb
+  rules:
+    - http:
+        paths:
+          - path: /service-b
+            pathType: Prefix
+            backend:
+              service:
+                name: shared-alb-service-b
+                port:
+                  number: 80

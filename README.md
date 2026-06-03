@@ -156,6 +156,9 @@ Linux:
 ./scripts/smoke/run.sh --environment dev --test ingress --action run
 ./scripts/smoke/run.sh --environment dev --test ingress --action cleanup
 
+./scripts/smoke/run.sh --environment dev --test shared-alb-ingress --action run
+./scripts/smoke/run.sh --environment dev --test shared-alb-ingress --action cleanup
+
 ./scripts/smoke/run.sh --environment dev --test storageclass --action run
 ./scripts/smoke/run.sh --environment dev --test storageclass --action cleanup
 
@@ -171,6 +174,9 @@ Windows PowerShell:
 ```powershell
 .\scripts\smoke\run.ps1 -Environment dev -Test ingress -Action run
 .\scripts\smoke\run.ps1 -Environment dev -Test ingress -Action cleanup
+
+.\scripts\smoke\run.ps1 -Environment dev -Test shared-alb-ingress -Action run
+.\scripts\smoke\run.ps1 -Environment dev -Test shared-alb-ingress -Action cleanup
 
 .\scripts\smoke\run.ps1 -Environment dev -Test storageclass -Action run
 .\scripts\smoke\run.ps1 -Environment dev -Test storageclass -Action cleanup
