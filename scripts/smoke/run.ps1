@@ -4,7 +4,7 @@ param(
   [string]$Environment,
 
   [Parameter(Mandatory = $true)]
-  [ValidateSet("ingress", "shared-alb-ingress", "storageclass", "parameter-store", "pod-identity-role")]
+  [ValidateSet("ingress", "shared-alb-ingress", "precreated-alb-targetgroup-binding", "storageclass", "parameter-store", "pod-identity-role")]
   [string]$Test,
 
   [Parameter(Mandatory = $true)]

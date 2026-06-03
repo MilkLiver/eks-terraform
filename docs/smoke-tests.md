@@ -30,6 +30,80 @@ Expected evidence:
 - ALB state is `active`.
 - HTTP check returns `200`.
 
+## Shared ALB IngressGroup
+
+Capability:
+
+- Two extra nginx Services can share one controller-managed ALB.
+- Two separate Ingress resources use the same
+  `alb.ingress.kubernetes.io/group.name`.
+- `/service-a` and `/service-b` are routed to separate backend Services.
+
+Run:
+
+```powershell
+.\scripts\smoke\run.ps1 -Environment dev -Test shared-alb-ingress -Action run
+```
+
+Cleanup:
+
+```powershell
+.\scripts\smoke\run.ps1 -Environment dev -Test shared-alb-ingress -Action cleanup
+```
+
+Expected evidence:
+
+- Both Ingress resources report the same ALB DNS name.
+- `http://<alb>/service-a` returns nginx.
+- `http://<alb>/service-b` returns nginx.
+- Pod log or script output contains `shared-alb-ingress-ok`.
+
+## Pre-created ALB TargetGroupBinding
+
+Capability:
+
+- One ALB can be created outside Kubernetes by Terraform.
+- Two pre-created target groups can be bound to two nginx Services through
+  AWS Load Balancer Controller `TargetGroupBinding`.
+- ALB listener rules route `/service-a` and `/service-b` to the two target
+  groups and rewrite the path to `/` before forwarding.
+
+This is the supported existing-ALB pattern. Ingress resources are for
+controller-managed ALBs; existing ALBs should use `TargetGroupBinding`.
+
+Prerequisite:
+
+```powershell
+Copy-Item `
+  tests\smoke\precreated-alb-targetgroup-binding\tfvars\dev.tfvars.example `
+  tests\smoke\precreated-alb-targetgroup-binding\tfvars\dev.tfvars
+
+.\tests\smoke\precreated-alb-targetgroup-binding\scripts\apply-windows.ps1 `
+  -Environment dev -Profile <aws-profile>
+```
+
+Run:
+
+```powershell
+.\scripts\smoke\run.ps1 -Environment dev -Test precreated-alb-targetgroup-binding -Action run
+```
+
+Cleanup:
+
+```powershell
+.\scripts\smoke\run.ps1 -Environment dev -Test precreated-alb-targetgroup-binding -Action cleanup
+
+.\tests\smoke\precreated-alb-targetgroup-binding\scripts\destroy-windows.ps1 `
+  -Environment dev -Profile <aws-profile>
+```
+
+Expected evidence:
+
+- `kubectl get targetgroupbinding` shows one binding per Service.
+- `http://<alb>/service-a` returns nginx.
+- `http://<alb>/service-b` returns nginx.
+- Script output contains `precreated-alb-targetgroup-binding-ok`.
+
 ## StorageClass
 
 Capability:

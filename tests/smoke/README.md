@@ -27,6 +27,22 @@ tests/smoke/
       cleanup-linux.sh
       run-windows.ps1
       cleanup-windows.ps1
+  precreated-alb-targetgroup-binding/
+    terraform/
+      main.tf
+    tfvars/
+      dev.tfvars.example
+    manifests/
+      precreated-alb-targetgroup-binding-smoke.yaml.tftpl
+    scripts/
+      apply-linux.sh
+      destroy-linux.sh
+      run-linux.sh
+      cleanup-linux.sh
+      apply-windows.ps1
+      destroy-windows.ps1
+      run-windows.ps1
+      cleanup-windows.ps1
   storageclass/
     manifests/
       storageclass-pv-smoke.yaml
@@ -129,6 +145,69 @@ service's `/` path by using
 `alb.ingress.kubernetes.io/transforms.<serviceName>`. This requires an AWS Load
 Balancer Controller version that supports URL rewrite transforms. Delete it
 after validation.
+
+## Pre-created ALB with TargetGroupBinding
+
+This validates the supported existing-ALB pattern. A Terraform fixture creates
+one ALB, two target groups, and listener rules for `/service-a` and
+`/service-b`. Kubernetes then uses two `TargetGroupBinding` objects to attach
+two nginx `ClusterIP` services to those pre-created target groups.
+
+The ALB listener rules rewrite `/service-a` and `/service-b` to each target
+service's `/` path before forwarding. The fixture uses AWS provider 6.x because
+ALB listener rule URL rewrite transforms are a newer ELBv2 feature.
+
+This is intentionally not an Ingress test. AWS Load Balancer Controller Ingress
+is designed to create and manage ALBs for Ingress resources. For ALBs created
+outside Kubernetes, use `TargetGroupBinding`.
+
+Linux:
+
+```bash
+cp tests/smoke/precreated-alb-targetgroup-binding/tfvars/dev.tfvars.example \
+  tests/smoke/precreated-alb-targetgroup-binding/tfvars/dev.tfvars
+
+./tests/smoke/precreated-alb-targetgroup-binding/scripts/apply-linux.sh \
+  --environment dev --profile <aws-profile>
+
+./scripts/smoke/run.sh \
+  --environment dev --test precreated-alb-targetgroup-binding --action run
+
+./scripts/smoke/run.sh \
+  --environment dev --test precreated-alb-targetgroup-binding --action cleanup
+
+./tests/smoke/precreated-alb-targetgroup-binding/scripts/destroy-linux.sh \
+  --environment dev --profile <aws-profile>
+```
+
+Windows PowerShell:
+
+```powershell
+Copy-Item `
+  tests\smoke\precreated-alb-targetgroup-binding\tfvars\dev.tfvars.example `
+  tests\smoke\precreated-alb-targetgroup-binding\tfvars\dev.tfvars
+
+.\tests\smoke\precreated-alb-targetgroup-binding\scripts\apply-windows.ps1 `
+  -Environment dev -Profile <aws-profile>
+
+.\scripts\smoke\run.ps1 `
+  -Environment dev -Test precreated-alb-targetgroup-binding -Action run
+
+.\scripts\smoke\run.ps1 `
+  -Environment dev -Test precreated-alb-targetgroup-binding -Action cleanup
+
+.\tests\smoke\precreated-alb-targetgroup-binding\scripts\destroy-windows.ps1 `
+  -Environment dev -Profile <aws-profile>
+```
+
+Expected output:
+
+```text
+precreated-alb-dns=<alb-dns-name>
+service-a-url=http://<alb-dns-name>/service-a
+service-b-url=http://<alb-dns-name>/service-b
+precreated-alb-targetgroup-binding-ok
+```
 
 ## StorageClass
 

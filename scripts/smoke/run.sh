@@ -8,7 +8,7 @@ Usage:
 
 Options:
   --environment VALUE   dev
-  --test VALUE          ingress, shared-alb-ingress, storageclass, parameter-store, or pod-identity-role
+  --test VALUE          ingress, shared-alb-ingress, precreated-alb-targetgroup-binding, storageclass, parameter-store, or pod-identity-role
   --action VALUE        run or cleanup
 EOF
 }
@@ -44,7 +44,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "$test_name" in
-  ingress|shared-alb-ingress|storageclass|parameter-store|pod-identity-role) ;;
+  ingress|shared-alb-ingress|precreated-alb-targetgroup-binding|storageclass|parameter-store|pod-identity-role) ;;
   *)
     usage >&2
     exit 2

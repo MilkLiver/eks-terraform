@@ -159,6 +159,9 @@ Linux:
 ./scripts/smoke/run.sh --environment dev --test shared-alb-ingress --action run
 ./scripts/smoke/run.sh --environment dev --test shared-alb-ingress --action cleanup
 
+./scripts/smoke/run.sh --environment dev --test precreated-alb-targetgroup-binding --action run
+./scripts/smoke/run.sh --environment dev --test precreated-alb-targetgroup-binding --action cleanup
+
 ./scripts/smoke/run.sh --environment dev --test storageclass --action run
 ./scripts/smoke/run.sh --environment dev --test storageclass --action cleanup
 
@@ -177,6 +180,9 @@ Windows PowerShell:
 
 .\scripts\smoke\run.ps1 -Environment dev -Test shared-alb-ingress -Action run
 .\scripts\smoke\run.ps1 -Environment dev -Test shared-alb-ingress -Action cleanup
+
+.\scripts\smoke\run.ps1 -Environment dev -Test precreated-alb-targetgroup-binding -Action run
+.\scripts\smoke\run.ps1 -Environment dev -Test precreated-alb-targetgroup-binding -Action cleanup
 
 .\scripts\smoke\run.ps1 -Environment dev -Test storageclass -Action run
 .\scripts\smoke\run.ps1 -Environment dev -Test storageclass -Action cleanup
