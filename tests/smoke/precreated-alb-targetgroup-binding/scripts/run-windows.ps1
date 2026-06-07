@@ -8,7 +8,7 @@ $renderedPath = Join-Path $repoRoot ".tmp\precreated-alb-targetgroup-binding-smo
 function Get-TerraformOutput {
   param([string]$Name)
 
-  $value = terraform -chdir=$fixtureRoot output -raw $Name
+  $value = terraform "-chdir=$fixtureRoot" output -raw $Name
   if ($LASTEXITCODE -ne 0) {
     throw "Unable to read Terraform output: $Name"
   }

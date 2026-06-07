@@ -124,6 +124,20 @@ variable "bastion_kubectl_version" {
   default     = "1.35.2"
 }
 
+variable "bastion_kubectl_fallbacks" {
+  type = list(object({
+    version     = string
+    eks_release = string
+  }))
+  description = "Amazon EKS S3 kubectl fallbacks used when the primary kubectl download is unavailable. Versions must remain within one minor version of the EKS control plane."
+  default = [
+    {
+      version     = "1.35.3"
+      eks_release = "2026-04-08"
+    }
+  ]
+}
+
 variable "bastion_eks_cluster_name" {
   type        = string
   description = "Optional EKS cluster name used to bootstrap kubeconfig on the SSM bastion."

@@ -278,11 +278,11 @@ resource "aws_instance" "bastion" {
   user_data_replace_on_change = true
 
   user_data = templatefile("${path.module}/templates/bastion-user-data.sh.tftpl", {
-    kubectl_version             = var.bastion_kubectl_version
-    eks_cluster_name            = var.bastion_eks_cluster_name != null ? var.bastion_eks_cluster_name : ""
-    aws_region                  = local.bastion_eks_region
-    kubernetes_auth_role_arn    = var.bastion_kubernetes_auth_role_arn != null ? var.bastion_kubernetes_auth_role_arn : ""
-    kubectl_fallback_s3_release = "2025-08-03"
+    kubectl_version          = var.bastion_kubectl_version
+    kubectl_fallbacks        = var.bastion_kubectl_fallbacks
+    eks_cluster_name         = var.bastion_eks_cluster_name != null ? var.bastion_eks_cluster_name : ""
+    aws_region               = local.bastion_eks_region
+    kubernetes_auth_role_arn = var.bastion_kubernetes_auth_role_arn != null ? var.bastion_kubernetes_auth_role_arn : ""
   })
 
   metadata_options {

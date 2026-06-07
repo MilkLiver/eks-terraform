@@ -37,11 +37,34 @@ fi
 
 if [ "$CURRENT_KUBECTL_VERSION" != "$KUBECTL_VERSION" ]; then
   echo "$(date -Is) Installing kubectl v$KUBECTL_VERSION"
-  if ! curl -fsSLo /tmp/kubectl "https://dl.k8s.io/release/v$KUBECTL_VERSION/bin/linux/$KUBECTL_ARCH/kubectl"; then
-    curl -fsSLo /tmp/kubectl "https://s3.us-west-2.amazonaws.com/amazon-eks/$KUBECTL_VERSION/${kubectl_fallback_s3_release}/bin/linux/$KUBECTL_ARCH/kubectl"
+  INSTALLED_KUBECTL_VERSION="$KUBECTL_VERSION"
+  KUBECTL_URL="https://dl.k8s.io/release/v$KUBECTL_VERSION/bin/linux/$KUBECTL_ARCH/kubectl"
+  KUBECTL_SHA256_URL="$${KUBECTL_URL}.sha256"
+  rm -f /tmp/kubectl /tmp/kubectl.sha256
+  if ! curl --retry 3 --retry-delay 5 --connect-timeout 20 -fsSLo /tmp/kubectl "$KUBECTL_URL"; then
+    rm -f /tmp/kubectl
+%{ for fallback in kubectl_fallbacks ~}
+    if [ ! -s /tmp/kubectl ]; then
+      echo "$(date -Is) Primary kubectl download failed; trying Amazon EKS S3 kubectl v${fallback.version} (${fallback.eks_release})"
+      KUBECTL_URL="https://s3.us-west-2.amazonaws.com/amazon-eks/${fallback.version}/${fallback.eks_release}/bin/linux/$KUBECTL_ARCH/kubectl"
+      KUBECTL_SHA256_URL="$${KUBECTL_URL}.sha256"
+      if curl --retry 3 --retry-delay 5 --connect-timeout 20 -fsSLo /tmp/kubectl "$KUBECTL_URL"; then
+        INSTALLED_KUBECTL_VERSION="${fallback.version}"
+      else
+        rm -f /tmp/kubectl
+      fi
+    fi
+%{ endfor ~}
+    if [ ! -s /tmp/kubectl ]; then
+      echo "$(date -Is) Failed to download kubectl from all configured sources" >&2
+      exit 1
+    fi
   fi
-  if curl -fsSLo /tmp/kubectl.sha256 "https://dl.k8s.io/release/v$KUBECTL_VERSION/bin/linux/$KUBECTL_ARCH/kubectl.sha256"; then
+  if curl --retry 3 --retry-delay 5 --connect-timeout 20 -fsSLo /tmp/kubectl.sha256 "$KUBECTL_SHA256_URL"; then
     echo "$(cat /tmp/kubectl.sha256)  /tmp/kubectl" | sha256sum --check
+  else
+    echo "$(date -Is) Failed to download kubectl checksum from $KUBECTL_SHA256_URL" >&2
+    exit 1
   fi
   install -o root -g root -m 0755 /tmp/kubectl /usr/local/bin/kubectl
   rm -f /tmp/kubectl /tmp/kubectl.sha256

@@ -21,6 +21,7 @@ module "network" {
   enable_ssm_bastion               = var.enable_ssm_bastion
   bastion_instance_type            = var.bastion_instance_type
   bastion_kubectl_version          = var.bastion_kubectl_version
+  bastion_kubectl_fallbacks        = var.bastion_kubectl_fallbacks
   bastion_eks_cluster_name         = local.name
   bastion_eks_region               = var.aws_region
   bastion_kubernetes_auth_role_arn = var.enable_bastion_cluster_admin_access ? local.bastion_kubernetes_operator_role_arn : null
@@ -55,6 +56,7 @@ module "eks" {
 
   depends_on = [
     terraform_data.cluster_admin_access_guard,
+    aws_iam_role.cluster_admin,
     aws_iam_role.bastion_kubernetes_operator
   ]
 }

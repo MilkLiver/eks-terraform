@@ -34,6 +34,42 @@ function Get-CoreOutputOrNull {
   return $null
 }
 
+function Write-AddonsTfvars {
+  param([object]$Outputs)
+
+  if (-not $Outputs -or -not $Outputs.cluster_endpoint) {
+    return $null
+  }
+
+  $path = "environments/$Environment/addons.generated.tfvars"
+$content = @"
+aws_region  = "$Region"
+project     = "$($Outputs.project.value)"
+environment = "$Environment"
+
+cluster_name              = "$($Outputs.cluster_name.value)"
+vpc_id                    = "$($Outputs.vpc_id.value)"
+cluster_oidc_provider_arn = "$($Outputs.cluster_oidc_provider_arn.value)"
+cluster_oidc_provider_url = "$($Outputs.cluster_oidc_provider_url.value)"
+efs_file_system_id        = "$($Outputs.efs_file_system_id.value)"
+
+kubernetes_api_endpoint_override = "https://127.0.0.1:$LocalPort"
+kubernetes_api_skip_tls_verify   = true
+"@
+
+  if ($Outputs.project_id -and $Outputs.project_id.value) {
+    $content = $content -replace "environment = `"$Environment`"", "project_id  = `"$($Outputs.project_id.value)`"$([Environment]::NewLine)environment = `"$Environment`""
+  }
+
+  if ($Outputs.cluster_admin_role_arn -and $Outputs.cluster_admin_role_arn.value) {
+    $content += [Environment]::NewLine
+    $content += "kubernetes_auth_role_arn         = `"$($Outputs.cluster_admin_role_arn.value)`"$([Environment]::NewLine)"
+  }
+
+  Set-Content -Path $path -Value $content -Encoding ascii
+  return "../../$path"
+}
+
 function Start-TunnelIfPossible {
   param([object]$Outputs)
 
@@ -64,6 +100,7 @@ function Start-TunnelIfPossible {
 }
 
 $outputs = Get-CoreOutputOrNull
+$addonsVarFile = Write-AddonsTfvars -Outputs $outputs
 $tunnel = Start-TunnelIfPossible -Outputs $outputs
 
 try {
@@ -71,7 +108,11 @@ try {
     Start-Sleep -Seconds 10
   }
 
-  Invoke-Step { & .\scripts\terraform\run.ps1 -Environment $Environment -Stack addons -Action destroy -AutoApprove }
+  if ($addonsVarFile) {
+    Invoke-Step { & .\scripts\terraform\run.ps1 -Environment $Environment -Stack addons -Action destroy -AutoApprove -VarFile $addonsVarFile }
+  } else {
+    Invoke-Step { & .\scripts\terraform\run.ps1 -Environment $Environment -Stack addons -Action destroy -AutoApprove }
+  }
 }
 finally {
   if ($tunnel) {

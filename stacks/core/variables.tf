@@ -188,6 +188,20 @@ variable "bastion_kubectl_version" {
   default     = "1.35.2"
 }
 
+variable "bastion_kubectl_fallbacks" {
+  description = "Amazon EKS S3 kubectl fallbacks used when the primary kubectl download is unavailable. Versions must remain within one minor version of the EKS control plane."
+  type = list(object({
+    version     = string
+    eks_release = string
+  }))
+  default = [
+    {
+      version     = "1.35.3"
+      eks_release = "2026-04-08"
+    }
+  ]
+}
+
 variable "cluster_enabled_log_types" {
   description = "EKS control plane log types to send to CloudWatch."
   type        = list(string)
