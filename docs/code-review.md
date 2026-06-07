@@ -41,7 +41,7 @@ Well-structured private EKS platform with a sensible core/addons split, IRSA, KM
 
 ## Fixes Applied in This Release
 
-1. **Required `cluster_admin_principal_arns`** — validation in `environments/dev/core/variables.tf` prevents admin-less clusters
+1. **Required `cluster_admin_principal_arns`** — validation in `stacks/core/variables.tf` prevents admin-less clusters
 2. **README apply order** — step numbering corrected; admin principal requirement documented
 3. **Example tfvars** — `terraform.tfvars.example` shows a required admin ARN placeholder
 
@@ -51,7 +51,7 @@ Well-structured private EKS platform with a sensible core/addons split, IRSA, KM
 - [x] Blocking access-management issue addressed
 - [x] Pull request reviewed and merged for v1.0.0
 - [ ] Populate real `cluster_admin_principal_arns` before first apply
-- [ ] Run `terraform validate` in `environments/dev/core`, `addons`, and `state-backend` before production use
+- [ ] Run `terraform validate` in `stacks/core`, `stacks/addons`, and `stacks/state-backend` before production use
 
 ## Review Sign-off
 

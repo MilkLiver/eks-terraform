@@ -1,0 +1,76 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storageclass-smoke-test
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: gp3-storage-smoke-pvc
+  namespace: storageclass-smoke-test
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: gp3
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: efs-storage-smoke-pvc
+  namespace: storageclass-smoke-test
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: efs-sc
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: gp3-storage-smoke-writer
+  namespace: storageclass-smoke-test
+  labels:
+    test.eks-platform.io/capability: storageclass-gp3
+spec:
+  restartPolicy: Never
+  containers:
+    - name: writer
+      image: public.ecr.aws/docker/library/busybox:1.36
+      command: ["/bin/sh", "-c"]
+      args:
+        - echo gp3-ok > /data/result.txt && cat /data/result.txt && sleep 3600
+      volumeMounts:
+        - name: gp3-storage-smoke-data
+          mountPath: /data
+  volumes:
+    - name: gp3-storage-smoke-data
+      persistentVolumeClaim:
+        claimName: gp3-storage-smoke-pvc
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: efs-storage-smoke-writer
+  namespace: storageclass-smoke-test
+  labels:
+    test.eks-platform.io/capability: storageclass-efs
+spec:
+  restartPolicy: Never
+  containers:
+    - name: writer
+      image: public.ecr.aws/docker/library/busybox:1.36
+      command: ["/bin/sh", "-c"]
+      args:
+        - echo efs-ok > /data/result.txt && cat /data/result.txt && sleep 3600
+      volumeMounts:
+        - name: efs-storage-smoke-data
+          mountPath: /data
+  volumes:
+    - name: efs-storage-smoke-data
+      persistentVolumeClaim:
+        claimName: efs-storage-smoke-pvc

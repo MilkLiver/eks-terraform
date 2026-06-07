@@ -77,6 +77,12 @@ variable "worker_capacity_type" {
   }
 }
 
+variable "node_security_group_name" {
+  type        = string
+  description = "Optional custom name for the EKS managed node group security group."
+  default     = null
+}
+
 variable "infra_node_scaling" {
   type = object({
     min_size     = number

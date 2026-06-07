@@ -1,0 +1,13 @@
+aws_region  = "ap-northeast-1"
+project     = "eks-platform"
+project_id  = "EKS-PLATFORM-DEV"
+environment = "dev"
+
+cluster_name = "eks-platform-dev"
+
+kubernetes_api_endpoint_override = "https://127.0.0.1:9443"
+kubernetes_api_skip_tls_verify   = true
+kubernetes_auth_role_arn         = "arn:aws:iam::<account-id>:role/eks-platform-dev-cluster-admin"
+
+parameter_name  = "/eks-platform/dev/smoke/parameter-store"
+parameter_value = "parameter-store-smoke-value"

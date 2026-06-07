@@ -58,11 +58,11 @@ flowchart TB
 ## Terraform Layout
 
 ```text
-environments/dev/core
+stacks/core
   AWS-only core stack. Creates VPC, subnets, route tables, NAT, endpoints,
   bastion, IAM, EKS, node groups, EFS, CloudWatch Observability, and optional budget.
 
-environments/dev/addons
+stacks/addons
   Kubernetes/Helm stack. Must run from inside the VPC or a connected network
   because the EKS API endpoint is private-only.
 
@@ -71,10 +71,15 @@ modules/network
 
 modules/eks
   EKS cluster, KMS encryption, control plane logs, access entries, managed node groups,
-  and AWS core EKS add-ons.
+  custom node security group, and AWS core EKS add-ons.
+
+modules/security
+  Cross-module security groups and least-privilege security group rules, including
+  EKS node access to EFS and optional SSM bastion access to the private EKS API.
 
 modules/storage
-  EFS, mount targets, EFS CSI IAM/add-on, EBS CSI IAM/add-on.
+  EFS, mount targets, EFS CSI IAM/add-on, EBS CSI IAM/add-on. Storage consumes
+  security group IDs from the security module instead of owning network policy.
 
 modules/observability
   Amazon CloudWatch Observability EKS add-on using IRSA, plus CloudWatch
@@ -89,12 +94,26 @@ modules/kubernetes-storage
 modules/finops
   Optional AWS Budgets monthly cost guardrail.
 
-environments/state-backend
+scripts/terraform
+  Shared Terraform deployment runner for every environment and stack. The
+  environment directories keep Terraform configuration and variables; deployment
+  flow is not copied per environment.
+
+scripts/aws
+  Shared AWS helper scripts, including SSM port-forward setup for private EKS
+  API access from an operator workstation.
+
+scripts/smoke
+  Shared smoke-test runner that dispatches to the selected environment and test
+  item.
+
+stacks/state-backend
   Optional bootstrap stack for S3 remote state, S3 native lock files, and KMS encryption.
 
-tests/dev/smoke
-  Dev manifests plus Linux shell and Windows PowerShell helpers for nginx ingress
-  and StorageClass validation.
+tests/smoke
+  Smoke tests grouped by capability. Each test keeps Kubernetes manifests under
+  manifests/ and executable helpers under scripts/. Use scripts/smoke as the
+  common command entrypoint.
 ```
 
 ## Deployment Flow
@@ -129,6 +148,46 @@ sequenceDiagram
 - VPC endpoints are enabled by default for AWS service access from private subnets.
 - NAT defaults to one gateway per AZ for high availability. Non-production environments can set `nat_gateway_strategy = "single"` to lower fixed NAT cost.
 
+## AWS Tagging Strategy
+
+AWS labels are represented by AWS resource tags and are configured from
+environment variable files.
+
+Core and addons resources inherit:
+
+- `Project` from `project`
+- `ProjectId` from `project_id` when set
+- `Environment` from `environment`
+- `ManagedBy = terraform`
+
+The optional state backend inherits:
+
+- `Project` from `project`
+- `ProjectId` from `project_id` when set
+- `Environment` from `environment` when set
+- `ManagedBy = terraform`
+- `Purpose = terraform-state`
+
+Teams can add or override tags through the `tags` map in each environment
+tfvars file:
+
+```hcl
+project    = "eks-platform"
+project_id = "EKS-PLATFORM-DEV"
+
+tags = {
+  Owner      = "platform-team"
+  CostCenter = "engineering"
+}
+```
+
+The root modules configure AWS provider `default_tags`, and child modules also
+receive the merged tag map. Most AWS resources created by this project are
+taggable and inherit these values. Some service attachment resources do not
+support tags; where AWS creates resources indirectly, this project tags what can
+be addressed explicitly, including the EKS-managed cluster primary security
+group.
+
 ## Security
 
 - EKS secrets are encrypted with a dedicated KMS key.
@@ -137,9 +196,186 @@ sequenceDiagram
 - Nodes and bastion use encrypted gp3 root volumes.
 - The bastion has no inbound security group rules and is accessed through SSM Session Manager.
 - The bastion can reach the private EKS API endpoint through a security-group-to-security-group rule on TCP 443. This is private VPC traffic only and does not expose EC2 to inbound internet access.
+- The bastion bootstrap installs and enables `amazon-ssm-agent`, installs `awscli` and `kubectl`, writes `/usr/local/bin/eks-platform-kubeconfig`, and attempts to create `/etc/eks-platform/kubeconfig` for the private EKS endpoint.
 - IAM roles are scoped by purpose: EKS cluster role, node role, CSI roles, CloudWatch Observability role, and AWS Load Balancer Controller role.
+- Security group ownership is separated by responsibility: network-owned SGs for VPC endpoints and the SSM bastion, security-owned SGs/rules for cross-module traffic such as node-to-EFS and bastion-to-EKS-API, and storage-owned resources only consume the EFS SG ID.
+- EKS managed node groups attach both the EKS cluster primary security group
+  and a purpose-specific custom node security group named `${cluster_name}-node`.
+- The EKS-managed cluster primary security group is tagged explicitly through Terraform with the shared cost allocation tags, because it is created by the EKS service instead of by an `aws_security_group` resource in this codebase.
 - Kubernetes access uses EKS access entries instead of granting bootstrap cluster creator admin access.
 - Cluster admin and read-only viewer IAM principals are configured separately through `cluster_admin_principal_arns` and `cluster_viewer_principal_arns`.
+- For human or CI/CD access, prefer enabling `create_cluster_admin_role` and
+  allowing a trusted SSO/deployer role to assume that dedicated EKS admin role.
+  EKS access entries do not grant access to IAM groups directly; groups should
+  grant `sts:AssumeRole` to a role, and the role should be the EKS principal.
+- The SSM bastion remains a network path to the private EKS API by default. Set
+  `enable_bastion_cluster_admin_access = true` only when operators intentionally
+  run `kubectl` on the bastion host itself; this grants the bastion role an EKS
+  access entry and `eks:DescribeCluster` for kubeconfig bootstrap.
+
+### Workload Security Groups
+
+- If another AWS service or VPC workload needs to allow traffic from Pods running
+  on the EKS managed node groups, allow inbound from the custom node security
+  group output by `module.eks.node_security_group_id`.
+- The custom node security group is named `${cluster_name}-node` and is attached
+  to infra and worker managed node groups through their launch templates.
+- The launch templates also attach the EKS cluster primary security group,
+  output by `module.eks.cluster_security_group_id`, because EKS does not
+  automatically attach the cluster security group when custom security groups
+  are specified in a managed node group's launch template.
+- Use the custom node security group as the source SG for target services such
+  as RDS, ElastiCache, OpenSearch, self-managed EC2 services, or private NLB
+  targets when those services need to accept Pod-originated traffic.
+- For stricter per-Pod network isolation in the future, enable and design for
+  Amazon VPC CNI security groups for Pods, then allow the pod-specific security
+  group on the target service instead of the node security group.
+- Do not open target service security groups to broad VPC CIDRs unless the
+  service explicitly needs subnet-wide access. Prefer SG-to-SG rules for
+  traceable least privilege.
+
+### Workload AWS IAM
+
+- Do not add application AWS permissions to the EKS node IAM role.
+- Give each application its own Kubernetes ServiceAccount and IAM role.
+- Prefer EKS Pod Identity for new workloads because this cluster installs the
+  `eks-pod-identity-agent` add-on. IRSA remains valid for controllers or
+  workloads that require it.
+- For Parameter Store, scope IAM to one service path, for example
+  `/eks-platform/dev/orders-api/*`. If parameters are `SecureString` values
+  encrypted with a customer managed KMS key, also grant `kms:Decrypt` on that key.
+
+Minimal Terraform example:
+
+```hcl
+module "orders_api_parameter_access" {
+  source = "../../../examples/workload-iam/pod-identity-parameter-store"
+
+  cluster_name         = var.cluster_name
+  namespace            = "orders"
+  service_account_name = "orders-api"
+  parameter_path       = "/eks-platform/dev/orders-api"
+}
+```
+
+## Shared Deployment Scripts
+
+Deployment commands are intentionally separated from environment directories:
+
+- `stacks/<stack>` stores the single Terraform root module for each stack.
+- `environments/<env>/<stack>.tfvars` stores environment inputs and is ignored by git.
+- `environments/<env>/<stack>.tfvars.example` stores reusable examples.
+- `scripts/terraform/run.ps1` and `scripts/terraform/run.sh` provide the common `init`, `validate`, `plan`, `apply`, `destroy`, `output`, and `state-list` entrypoint.
+- `scripts/aws/start-eks-ssm-tunnel.ps1` and `.sh` provide the common private endpoint tunnel helper.
+- `scripts/smoke/run.ps1` and `.sh` provide the common smoke-test entrypoint.
+- `scripts/platform/apply.ps1` and `.sh` orchestrate core + SSM tunnel + addons as a single operator command.
+- `scripts/platform/destroy.ps1` and `.sh` destroy addons + core in order. Test-only Pod Identity fixtures live under `tests/smoke/pod-identity-fixtures` and should be destroyed with their own fixture scripts before platform destroy.
+
+Example PowerShell flow:
+
+```powershell
+.\scripts\platform\apply.ps1 -Environment dev -Profile <aws-profile>
+```
+
+Manual PowerShell flow:
+
+```powershell
+.\scripts\terraform\run.ps1 -Environment dev -Stack core -Action init
+.\scripts\terraform\run.ps1 -Environment dev -Stack core -Action validate
+.\scripts\terraform\run.ps1 -Environment dev -Stack core -Action plan -PlanFile tfplan
+.\scripts\terraform\run.ps1 -Environment dev -Stack core -Action apply -PlanFile tfplan
+
+.\scripts\aws\start-eks-ssm-tunnel.ps1 `
+  -BastionInstanceId <bastion-instance-id> `
+  -EksEndpointHost <private-eks-endpoint-host> `
+  -Profile <aws-profile>
+
+.\scripts\terraform\run.ps1 -Environment dev -Stack addons -Action init
+.\scripts\terraform\run.ps1 -Environment dev -Stack addons -Action validate
+.\scripts\terraform\run.ps1 -Environment dev -Stack addons -Action plan -PlanFile tfplan
+.\scripts\terraform\run.ps1 -Environment dev -Stack addons -Action apply -PlanFile tfplan
+```
+
+Example Linux flow:
+
+```bash
+./scripts/platform/apply.sh --environment dev --profile <aws-profile>
+```
+
+Manual Linux flow:
+
+```bash
+./scripts/terraform/run.sh --environment dev --stack core --action init
+./scripts/terraform/run.sh --environment dev --stack core --action validate
+./scripts/terraform/run.sh --environment dev --stack core --action plan --plan-file tfplan
+./scripts/terraform/run.sh --environment dev --stack core --action apply --plan-file tfplan
+
+./scripts/aws/start-eks-ssm-tunnel.sh \
+  --bastion-instance-id <bastion-instance-id> \
+  --eks-endpoint-host <private-eks-endpoint-host> \
+  --profile <aws-profile>
+
+./scripts/terraform/run.sh --environment dev --stack addons --action init
+./scripts/terraform/run.sh --environment dev --stack addons --action validate
+./scripts/terraform/run.sh --environment dev --stack addons --action plan --plan-file tfplan
+./scripts/terraform/run.sh --environment dev --stack addons --action apply --plan-file tfplan
+```
+
+Destroy order after smoke testing:
+
+```powershell
+.\scripts\platform\destroy.ps1 -Environment dev -Profile <aws-profile>
+```
+
+Manual destroy order:
+
+```powershell
+.\scripts\smoke\run.ps1 -Environment dev -Test ingress -Action cleanup
+.\scripts\smoke\run.ps1 -Environment dev -Test storageclass -Action cleanup
+.\scripts\smoke\run.ps1 -Environment dev -Test parameter-store -Action cleanup
+.\scripts\smoke\run.ps1 -Environment dev -Test pod-identity-role -Action cleanup
+
+.\tests\smoke\pod-identity-fixtures\scripts\destroy-windows.ps1 -Environment dev -Profile <aws-profile>
+.\scripts\terraform\run.ps1 -Environment dev -Stack addons -Action destroy -AutoApprove
+.\scripts\terraform\run.ps1 -Environment dev -Stack core -Action destroy -AutoApprove
+```
+
+The workload then runs with service account `orders/orders-api` and can read
+only parameters below `/eks-platform/dev/orders-api/*`.
+Run this pattern from the addons phase or a workload Terraform root module that
+has both AWS API access and Kubernetes API access to the private cluster.
+
+For any other AWS service, bind the service account to a workload-specific IAM
+role with the exact permissions needed:
+
+```hcl
+module "orders_api_aws_role" {
+  source = "../../../examples/workload-iam/pod-identity-service-role"
+
+  cluster_name         = var.cluster_name
+  namespace            = "orders"
+  service_account_name = "orders-api"
+
+  inline_policy_json = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "sqs:ReceiveMessage",
+          "sqs:DeleteMessage",
+          "sqs:GetQueueAttributes"
+        ]
+        Resource = "arn:aws:sqs:ap-northeast-1:123456789012:orders-dev"
+      }
+    ]
+  })
+}
+```
+
+If a centralized platform team creates IAM roles separately, set
+`existing_role_arn` in `examples/workload-iam/pod-identity-service-role` and ensure that the
+existing role trusts `pods.eks.amazonaws.com`.
 
 ## Node Groups
 
@@ -161,6 +397,9 @@ flowchart LR
 - Infra node scaling requires at least one node.
 - Worker node capacity can be On-Demand or Spot.
 - Managed node groups use autoscaler-friendly tags.
+- Managed node group launch templates attach a custom node security group for
+  workload-source SG rules and the EKS cluster primary security group for
+  required cluster-to-node communication.
 - Terraform ignores node group `desired_size` after creation so manual or autoscaler changes are not immediately reverted.
 
 ## Ingress
@@ -219,7 +458,7 @@ For team use, configure a remote S3 backend with `use_lockfile = true` per envir
 
 ## Terraform State
 
-Local state is supported for isolated development and validation. For team collaboration, use the optional `environments/state-backend` stack to create:
+Local state is supported for isolated development and validation. For team collaboration, use the optional `stacks/state-backend` stack to create:
 
 - S3 state bucket
 - S3 native lockfile support with `use_lockfile = true`
@@ -229,10 +468,20 @@ Terraform does not allow backend configuration to be controlled by normal variab
 
 ## Smoke Tests
 
-Smoke test manifests and scripts are kept under environment-specific directories such as `tests/dev/smoke`:
+Smoke test assets are kept under `tests/smoke`, grouped by capability. Each
+test separates Kubernetes manifests from executable helper scripts. Run them
+through the shared `scripts/smoke` wrapper:
 
-- `nginx-ingress.yaml` validates AWS Load Balancer Controller by creating a short-lived internet-facing ALB.
-- `storageclass.yaml` validates `gp3` and `efs-sc` by binding PVCs and writing test files from pods.
+- `ingress/nginx-ingress.yaml` validates AWS Load Balancer Controller by creating a short-lived internet-facing ALB.
+- `storageclass/storageclass.yaml` validates `gp3` and `efs-sc` by binding PVCs and writing test files from pods.
+- `parameter-store/parameter-store-pod-identity.yaml` validates that one service account can
+  read its assigned Parameter Store path through EKS Pod Identity. Apply the
+  matching IAM role, policy, and `aws_eks_pod_identity_association` first; see
+  `examples/workload-iam/pod-identity-parameter-store`.
+- `pod-identity-role/pod-identity-role.yaml` validates that one service account can assume its
+  associated workload IAM role and call AWS APIs. Apply the matching
+  `aws_eks_pod_identity_association` first; see
+  `examples/workload-iam/pod-identity-service-role`.
 
 Delete smoke test namespaces after validation. Because `efs-sc` uses `Retain`, disposable EFS test PVs and access points can require explicit cleanup.
 
@@ -252,3 +501,7 @@ These commands require explicit approval before execution:
 - `terraform destroy`
 - AWS CLI commands that create, update, delete, or inspect live deployment state for rollout decisions
 - any operation that can create resources, change resources, delete resources, or incur AWS cost
+environments/dev
+  Environment input files only, such as core.tfvars.example,
+  addons.tfvars.example, and
+  state-backend.tfvars.example. Real .tfvars files are git ignored.

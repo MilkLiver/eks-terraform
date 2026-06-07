@@ -1,6 +1,14 @@
 data "aws_caller_identity" "current" {}
 data "aws_region" "current" {}
 
+locals {
+  node_security_group_name = coalesce(var.node_security_group_name, "${var.name}-node")
+  cluster_primary_security_group_tags = merge(var.tags, {
+    Name                                  = "${var.name}-cluster-primary"
+    "eks-platform/security-group-purpose" = "eks-cluster-primary"
+  })
+}
+
 resource "aws_kms_key" "eks" {
   description             = "EKS secrets encryption key for ${var.name}"
   deletion_window_in_days = var.kms_key_deletion_window_in_days
@@ -114,6 +122,14 @@ resource "aws_eks_cluster" "this" {
   ]
 }
 
+resource "aws_ec2_tag" "cluster_primary_security_group" {
+  for_each = local.cluster_primary_security_group_tags
+
+  resource_id = aws_eks_cluster.this.vpc_config[0].cluster_security_group_id
+  key         = each.key
+  value       = each.value
+}
+
 data "tls_certificate" "oidc" {
   url = aws_eks_cluster.this.identity[0].oidc[0].issuer
 }
@@ -203,6 +219,18 @@ resource "aws_iam_role_policy_attachment" "node_ssm" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
+resource "aws_security_group" "node" {
+  name        = local.node_security_group_name
+  description = "Additional security group attached to EKS managed node group instances."
+  vpc_id      = var.vpc_id
+
+  tags = merge(var.tags, {
+    Name                                     = local.node_security_group_name
+    "eks-platform/security-group-purpose"    = "node"
+    "eks-platform/security-group-attachment" = "managed-node-groups"
+  })
+}
+
 resource "aws_launch_template" "infra" {
   name_prefix = "${var.name}-infra-"
 
@@ -221,6 +249,11 @@ resource "aws_launch_template" "infra" {
       volume_type = var.root_volume_type
     }
   }
+
+  vpc_security_group_ids = [
+    aws_eks_cluster.this.vpc_config[0].cluster_security_group_id,
+    aws_security_group.node.id
+  ]
 
   tag_specifications {
     resource_type = "instance"
@@ -250,6 +283,11 @@ resource "aws_launch_template" "worker" {
       volume_type = var.root_volume_type
     }
   }
+
+  vpc_security_group_ids = [
+    aws_eks_cluster.this.vpc_config[0].cluster_security_group_id,
+    aws_security_group.node.id
+  ]
 
   tag_specifications {
     resource_type = "instance"
