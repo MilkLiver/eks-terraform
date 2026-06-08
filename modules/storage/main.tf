@@ -4,10 +4,11 @@ locals {
 
 data "aws_caller_identity" "current" {}
 
-#checkov:skip=CKV_AWS_109: EFS CMK uses the AWS-recommended account-root key administration statement so IAM can delegate least-privilege key usage.
-#checkov:skip=CKV_AWS_111: EFS CMK account-root key administration intentionally uses kms:* on this key policy; data plane usage remains service-scoped by IAM.
-#checkov:skip=CKV_AWS_356: EFS CMK account-root key administration is restricted to the current AWS account root principal.
 data "aws_iam_policy_document" "efs_kms" {
+  #checkov:skip=CKV_AWS_109: EFS CMK uses the AWS-recommended account-root key administration statement so IAM can delegate least-privilege key usage.
+  #checkov:skip=CKV_AWS_111: EFS CMK account-root key administration intentionally uses kms:* on this key policy; data plane usage remains service-scoped by IAM.
+  #checkov:skip=CKV_AWS_356: EFS CMK account-root key administration is restricted to the current AWS account root principal.
+
   statement {
     sid    = "EnableRootPermissions"
     effect = "Allow"

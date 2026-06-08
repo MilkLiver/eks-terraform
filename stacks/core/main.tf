@@ -9,24 +9,25 @@ locals {
 module "network" {
   source = "../../modules/network"
 
-  name                             = local.name
-  vpc_cidr                         = var.vpc_cidr
-  availability_zones               = local.azs
-  public_subnet_cidrs              = var.public_subnet_cidrs
-  private_subnet_cidrs             = var.private_subnet_cidrs
-  cluster_name                     = local.name
-  nat_gateway_strategy             = var.nat_gateway_strategy
-  enable_nat_gateway               = var.enable_nat_gateway
-  enable_vpc_endpoints             = var.enable_vpc_endpoints
-  enable_vpc_flow_logs             = var.enable_vpc_flow_logs
-  vpc_flow_log_retention_in_days   = var.vpc_flow_log_retention_in_days
-  enable_ssm_bastion               = var.enable_ssm_bastion
-  bastion_instance_type            = var.bastion_instance_type
-  bastion_kubectl_version          = var.bastion_kubectl_version
-  bastion_kubectl_fallbacks        = var.bastion_kubectl_fallbacks
-  bastion_eks_cluster_name         = local.name
-  bastion_eks_region               = var.aws_region
-  bastion_kubernetes_auth_role_arn = var.enable_bastion_cluster_admin_access ? local.bastion_kubernetes_operator_role_arn : null
+  name                                          = local.name
+  vpc_cidr                                      = var.vpc_cidr
+  availability_zones                            = local.azs
+  public_subnet_cidrs                           = var.public_subnet_cidrs
+  private_subnet_cidrs                          = var.private_subnet_cidrs
+  cluster_name                                  = local.name
+  nat_gateway_strategy                          = var.nat_gateway_strategy
+  enable_nat_gateway                            = var.enable_nat_gateway
+  enable_vpc_endpoints                          = var.enable_vpc_endpoints
+  enable_vpc_flow_logs                          = var.enable_vpc_flow_logs
+  vpc_flow_log_retention_in_days                = var.vpc_flow_log_retention_in_days
+  vpc_flow_logs_kms_key_deletion_window_in_days = var.vpc_flow_logs_kms_key_deletion_window_in_days
+  enable_ssm_bastion                            = var.enable_ssm_bastion
+  bastion_instance_type                         = var.bastion_instance_type
+  bastion_kubectl_version                       = var.bastion_kubectl_version
+  bastion_kubectl_fallbacks                     = var.bastion_kubectl_fallbacks
+  bastion_eks_cluster_name                      = local.name
+  bastion_eks_region                            = var.aws_region
+  bastion_kubernetes_auth_role_arn              = var.enable_bastion_cluster_admin_access ? local.bastion_kubernetes_operator_role_arn : null
   bastion_eks_describe_cluster_arns = var.enable_bastion_cluster_admin_access ? [
     local.cluster_arn
   ] : []

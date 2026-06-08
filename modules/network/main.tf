@@ -1,4 +1,6 @@
 data "aws_region" "current" {}
+data "aws_caller_identity" "current" {}
+data "aws_partition" "current" {}
 
 locals {
   az_count = length(var.availability_zones)
@@ -8,6 +10,7 @@ locals {
   nat_gateway_subnet_keys  = var.nat_gateway_strategy == "single" ? [var.availability_zones[0]] : var.availability_zones
   first_nat_gateway_subnet = var.availability_zones[0]
   bastion_eks_region       = coalesce(var.bastion_eks_region, data.aws_region.current.name)
+  vpc_flow_log_group_arn   = "arn:${data.aws_partition.current.partition}:logs:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:log-group:/aws/vpc/${var.name}/flow-logs"
 }
 
 resource "aws_vpc" "this" {
@@ -28,10 +31,78 @@ resource "aws_default_security_group" "this" {
   })
 }
 
+data "aws_iam_policy_document" "vpc_flow_logs_kms" {
+  #checkov:skip=CKV_AWS_109: VPC Flow Logs CMK uses account-root key administration so IAM can delegate least-privilege key usage.
+  #checkov:skip=CKV_AWS_111: VPC Flow Logs CMK account-root key administration intentionally uses kms:* in the key policy.
+  #checkov:skip=CKV_AWS_356: VPC Flow Logs CMK administration is restricted to the current AWS account root principal.
+
+  count = var.enable_vpc_flow_logs ? 1 : 0
+
+  statement {
+    sid    = "EnableRootPermissions"
+    effect = "Allow"
+
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:root"]
+    }
+
+    actions   = ["kms:*"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid    = "AllowCloudWatchLogsUse"
+    effect = "Allow"
+
+    principals {
+      type        = "Service"
+      identifiers = ["logs.${data.aws_region.current.name}.amazonaws.com"]
+    }
+
+    actions = [
+      "kms:Decrypt",
+      "kms:Encrypt",
+      "kms:GenerateDataKey",
+      "kms:ReEncryptFrom",
+      "kms:ReEncryptTo",
+      "kms:DescribeKey"
+    ]
+    resources = ["*"]
+
+    condition {
+      test     = "ArnEquals"
+      variable = "kms:EncryptionContext:aws:logs:arn"
+      values   = [local.vpc_flow_log_group_arn]
+    }
+  }
+}
+
+resource "aws_kms_key" "vpc_flow_logs" {
+  count = var.enable_vpc_flow_logs ? 1 : 0
+
+  description             = "VPC Flow Logs encryption key for ${var.name}"
+  deletion_window_in_days = var.vpc_flow_logs_kms_key_deletion_window_in_days
+  enable_key_rotation     = true
+  policy                  = data.aws_iam_policy_document.vpc_flow_logs_kms[0].json
+
+  tags = merge(var.tags, {
+    Name = "${var.name}-vpc-flow-logs"
+  })
+}
+
+resource "aws_kms_alias" "vpc_flow_logs" {
+  count = var.enable_vpc_flow_logs ? 1 : 0
+
+  name          = "alias/${var.name}-vpc-flow-logs"
+  target_key_id = aws_kms_key.vpc_flow_logs[0].key_id
+}
+
 resource "aws_cloudwatch_log_group" "vpc_flow_logs" {
   count = var.enable_vpc_flow_logs ? 1 : 0
 
   name              = "/aws/vpc/${var.name}/flow-logs"
+  kms_key_id        = aws_kms_key.vpc_flow_logs[0].arn
   retention_in_days = var.vpc_flow_log_retention_in_days
 
   tags = merge(var.tags, {

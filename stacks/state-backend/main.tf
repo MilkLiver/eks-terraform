@@ -1,9 +1,10 @@
 data "aws_caller_identity" "current" {}
 
-#checkov:skip=CKV_AWS_109: Terraform state CMK uses account-root key administration so IAM can delegate state backend key usage.
-#checkov:skip=CKV_AWS_111: Terraform state CMK account-root key administration intentionally uses kms:* in the key policy.
-#checkov:skip=CKV_AWS_356: Terraform state CMK administration is restricted to the current AWS account root principal.
 data "aws_iam_policy_document" "state_kms" {
+  #checkov:skip=CKV_AWS_109: Terraform state CMK uses account-root key administration so IAM can delegate state backend key usage.
+  #checkov:skip=CKV_AWS_111: Terraform state CMK account-root key administration intentionally uses kms:* in the key policy.
+  #checkov:skip=CKV_AWS_356: Terraform state CMK administration is restricted to the current AWS account root principal.
+
   count = var.enable_state_backend ? 1 : 0
 
   statement {
@@ -40,13 +41,15 @@ resource "aws_kms_alias" "state" {
   target_key_id = aws_kms_key.state[0].key_id
 }
 
-#checkov:skip=CKV_AWS_18: Terraform state access logging needs a separate account-level logging bucket; avoid circular bootstrap complexity in this reusable stack.
-#checkov:skip=CKV_AWS_21: Versioning is managed by aws_s3_bucket_versioning.state.
-#checkov:skip=CKV_AWS_144: Cross-region replication is optional for single-region or sandbox accounts.
-#checkov:skip=CKV_AWS_145: KMS encryption is managed by aws_s3_bucket_server_side_encryption_configuration.state.
-#checkov:skip=CKV2_AWS_6: Public access block is managed by aws_s3_bucket_public_access_block.state.
-#checkov:skip=CKV2_AWS_62: State changes are audited through Terraform runs and optional CloudTrail data events.
 resource "aws_s3_bucket" "state" {
+  #checkov:skip=CKV_AWS_18: Terraform state access logging needs a separate account-level logging bucket; avoid circular bootstrap complexity in this reusable stack.
+  #checkov:skip=CKV_AWS_21: Versioning is managed by aws_s3_bucket_versioning.state.
+  #checkov:skip=CKV_AWS_144: Cross-region replication is optional for single-region or sandbox accounts.
+  #checkov:skip=CKV_AWS_145: KMS encryption is managed by aws_s3_bucket_server_side_encryption_configuration.state.
+  #checkov:skip=CKV2_AWS_6: Public access block is managed by aws_s3_bucket_public_access_block.state.
+  #checkov:skip=CKV2_AWS_61: Lifecycle configuration is managed by aws_s3_bucket_lifecycle_configuration.state.
+  #checkov:skip=CKV2_AWS_62: State changes are audited through Terraform runs and optional CloudTrail data events.
+
   count = var.enable_state_backend ? 1 : 0
 
   bucket        = var.state_bucket_name
@@ -115,6 +118,10 @@ resource "aws_s3_bucket_lifecycle_configuration" "state" {
 
     noncurrent_version_expiration {
       noncurrent_days = var.noncurrent_state_version_retention_days
+    }
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
     }
   }
 }

@@ -76,6 +76,12 @@ variable "vpc_flow_log_retention_in_days" {
   default     = 365
 }
 
+variable "vpc_flow_logs_kms_key_deletion_window_in_days" {
+  description = "KMS key deletion window in days for the VPC Flow Logs customer managed key."
+  type        = number
+  default     = 30
+}
+
 variable "kubernetes_version" {
   description = "EKS Kubernetes version."
   type        = string
