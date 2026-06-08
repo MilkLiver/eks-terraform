@@ -7,22 +7,37 @@ region="ap-northeast-1"
 local_port="9443"
 
 while [[ $# -gt 0 ]]; do
-  case "$1" in
-    --environment) environment="${2:-}"; shift 2 ;;
-    --profile) profile="${2:-}"; shift 2 ;;
-    --region) region="${2:-}"; shift 2 ;;
-    --local-port) local_port="${2:-}"; shift 2 ;;
-    -h|--help)
-      echo "Usage: scripts/smoke/generate-test-data.sh [--environment dev] [--profile PROFILE] [--region REGION] [--local-port 9443]"
-      exit 0
-      ;;
-    *) echo "Unknown argument: $1" >&2; exit 2 ;;
-  esac
+	case "$1" in
+		--environment)
+			environment="${2:-}"
+			shift 2
+			;;
+		--profile)
+			profile="${2:-}"
+			shift 2
+			;;
+		--region)
+			region="${2:-}"
+			shift 2
+			;;
+		--local-port)
+			local_port="${2:-}"
+			shift 2
+			;;
+		-h | --help)
+			echo "Usage: scripts/smoke/generate-test-data.sh [--environment dev] [--profile PROFILE] [--region REGION] [--local-port 9443]"
+			exit 0
+			;;
+		*)
+			echo "Unknown argument: $1" >&2
+			exit 2
+			;;
+	esac
 done
 
 if [[ "$environment" != "dev" ]]; then
-  echo "Only dev is currently supported." >&2
-  exit 2
+	echo "Only dev is currently supported." >&2
+	exit 2
 fi
 
 [[ -n "$profile" ]] && export AWS_PROFILE="$profile"
