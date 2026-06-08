@@ -75,6 +75,18 @@ variable "enable_vpc_endpoints" {
   default     = true
 }
 
+variable "enable_vpc_flow_logs" {
+  type        = bool
+  description = "Whether to enable VPC Flow Logs to CloudWatch Logs."
+  default     = true
+}
+
+variable "vpc_flow_log_retention_in_days" {
+  type        = number
+  description = "CloudWatch retention in days for VPC Flow Logs."
+  default     = 365
+}
+
 variable "interface_endpoint_services" {
   type        = set(string)
   description = "AWS interface endpoint service suffixes to create."

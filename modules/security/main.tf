@@ -1,3 +1,4 @@
+#checkov:skip=CKV2_AWS_5: Attached to EFS mount targets in the storage module through aws_efs_mount_target.security_groups.
 resource "aws_security_group" "efs" {
   name        = "${var.name}-efs"
   description = "Allow NFS from EKS nodes"

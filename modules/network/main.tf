@@ -20,6 +20,96 @@ resource "aws_vpc" "this" {
   })
 }
 
+resource "aws_default_security_group" "this" {
+  vpc_id = aws_vpc.this.id
+
+  tags = merge(var.tags, {
+    Name = "${var.name}-default-deny"
+  })
+}
+
+resource "aws_cloudwatch_log_group" "vpc_flow_logs" {
+  count = var.enable_vpc_flow_logs ? 1 : 0
+
+  name              = "/aws/vpc/${var.name}/flow-logs"
+  retention_in_days = var.vpc_flow_log_retention_in_days
+
+  tags = merge(var.tags, {
+    Name = "${var.name}-vpc-flow-logs"
+  })
+}
+
+data "aws_iam_policy_document" "vpc_flow_logs_assume" {
+  count = var.enable_vpc_flow_logs ? 1 : 0
+
+  statement {
+    effect = "Allow"
+
+    principals {
+      type        = "Service"
+      identifiers = ["vpc-flow-logs.amazonaws.com"]
+    }
+
+    actions = ["sts:AssumeRole"]
+  }
+}
+
+resource "aws_iam_role" "vpc_flow_logs" {
+  count = var.enable_vpc_flow_logs ? 1 : 0
+
+  name               = "${var.name}-vpc-flow-logs"
+  assume_role_policy = data.aws_iam_policy_document.vpc_flow_logs_assume[0].json
+
+  tags = var.tags
+}
+
+data "aws_iam_policy_document" "vpc_flow_logs" {
+  #checkov:skip=CKV_AWS_111: CloudWatch Logs DescribeLogGroups does not support resource-level scoping; write actions are scoped to the dedicated log group.
+  #checkov:skip=CKV_AWS_356: CloudWatch Logs DescribeLogGroups requires a wildcard resource; write actions are scoped to the dedicated log group.
+  count = var.enable_vpc_flow_logs ? 1 : 0
+
+  statement {
+    effect = "Allow"
+    actions = [
+      "logs:DescribeLogGroups",
+    ]
+    resources = ["*"]
+  }
+
+  statement {
+    effect = "Allow"
+    actions = [
+      "logs:CreateLogStream",
+      "logs:DescribeLogStreams",
+      "logs:PutLogEvents"
+    ]
+    resources = ["${aws_cloudwatch_log_group.vpc_flow_logs[0].arn}:*"]
+  }
+}
+
+resource "aws_iam_role_policy" "vpc_flow_logs" {
+  count = var.enable_vpc_flow_logs ? 1 : 0
+
+  name   = "${var.name}-vpc-flow-logs"
+  role   = aws_iam_role.vpc_flow_logs[0].id
+  policy = data.aws_iam_policy_document.vpc_flow_logs[0].json
+}
+
+resource "aws_flow_log" "vpc" {
+  count = var.enable_vpc_flow_logs ? 1 : 0
+
+  iam_role_arn    = aws_iam_role.vpc_flow_logs[0].arn
+  log_destination = aws_cloudwatch_log_group.vpc_flow_logs[0].arn
+  traffic_type    = "ALL"
+  vpc_id          = aws_vpc.this.id
+
+  depends_on = [aws_iam_role_policy.vpc_flow_logs]
+
+  tags = merge(var.tags, {
+    Name = "${var.name}-vpc-flow-logs"
+  })
+}
+
 resource "aws_internet_gateway" "this" {
   vpc_id = aws_vpc.this.id
 
@@ -129,6 +219,7 @@ resource "aws_route_table_association" "private" {
 }
 
 resource "aws_security_group" "vpc_endpoints" {
+  #checkov:skip=CKV2_AWS_5: Attached to interface VPC endpoints through aws_vpc_endpoint.interface security_group_ids.
   count = var.enable_vpc_endpoints ? 1 : 0
 
   name        = "${var.name}-vpce"
@@ -141,14 +232,6 @@ resource "aws_security_group" "vpc_endpoints" {
     to_port     = 443
     protocol    = "tcp"
     cidr_blocks = [aws_vpc.this.cidr_block]
-  }
-
-  egress {
-    description = "All outbound"
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
   }
 
   tags = merge(var.tags, {
@@ -247,6 +330,7 @@ resource "aws_iam_instance_profile" "bastion" {
 }
 
 resource "aws_security_group" "bastion" {
+  #checkov:skip=CKV2_AWS_5: Attached to the SSM bastion EC2 instance through vpc_security_group_ids.
   count = var.enable_ssm_bastion ? 1 : 0
 
   name        = "${var.name}-ssm-bastion"
@@ -254,11 +338,27 @@ resource "aws_security_group" "bastion" {
   vpc_id      = aws_vpc.this.id
 
   egress {
-    description = "All outbound"
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
+    description = "HTTPS outbound for SSM, EKS API, AWS APIs, and package downloads"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  egress {
+    description = "DNS UDP to the VPC resolver"
+    from_port   = 53
+    to_port     = 53
+    protocol    = "udp"
+    cidr_blocks = [aws_vpc.this.cidr_block]
+  }
+
+  egress {
+    description = "DNS TCP to the VPC resolver"
+    from_port   = 53
+    to_port     = 53
+    protocol    = "tcp"
+    cidr_blocks = [aws_vpc.this.cidr_block]
   }
 
   tags = merge(var.tags, {
@@ -275,6 +375,8 @@ resource "aws_instance" "bastion" {
   vpc_security_group_ids      = [aws_security_group.bastion[0].id]
   iam_instance_profile        = aws_iam_instance_profile.bastion[0].name
   associate_public_ip_address = false
+  ebs_optimized               = true
+  monitoring                  = true
   user_data_replace_on_change = true
 
   user_data = templatefile("${path.module}/templates/bastion-user-data.sh.tftpl", {

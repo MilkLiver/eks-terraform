@@ -37,6 +37,7 @@ project_id="$(core_output project_id)"
 cluster_name="$(core_output cluster_name)"
 cluster_admin_role_arn="$(core_output cluster_admin_role_arn)"
 vpc_id="$(core_output vpc_id)"
+vpc_cidr_block="$(core_output vpc_cidr_block)"
 mapfile -t public_subnet_ids < <(terraform -chdir=stacks/core output -json public_subnet_ids | sed -e 's/[][]//g' -e 's/[",]//g' | awk 'NF')
 
 pod_identity_path="tests/smoke/pod-identity-fixtures/tfvars/${environment}.tfvars"
@@ -67,12 +68,11 @@ environment = "$environment"
 
 vpc_id = "$vpc_id"
 public_subnet_ids = [
-  "${public_subnet_ids[0]}",
-  "${public_subnet_ids[1]}",
-  "${public_subnet_ids[2]}",
+$(printf '  "%s",\n' "${public_subnet_ids[@]}")
 ]
 
 allowed_source_cidrs = ["0.0.0.0/0"]
+alb_target_cidrs     = ["$vpc_cidr_block"]
 internal             = false
 
 tags = {

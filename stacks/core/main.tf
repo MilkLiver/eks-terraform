@@ -18,6 +18,8 @@ module "network" {
   nat_gateway_strategy             = var.nat_gateway_strategy
   enable_nat_gateway               = var.enable_nat_gateway
   enable_vpc_endpoints             = var.enable_vpc_endpoints
+  enable_vpc_flow_logs             = var.enable_vpc_flow_logs
+  vpc_flow_log_retention_in_days   = var.vpc_flow_log_retention_in_days
   enable_ssm_bastion               = var.enable_ssm_bastion
   bastion_instance_type            = var.bastion_instance_type
   bastion_kubectl_version          = var.bastion_kubectl_version

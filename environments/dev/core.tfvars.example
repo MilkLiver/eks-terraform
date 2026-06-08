@@ -62,7 +62,7 @@ worker_capacity_type = "ON_DEMAND"
 # Optional. Leave null to use "<project>-<environment>-node".
 node_security_group_name = null
 
-cluster_log_retention_in_days = 90
+cluster_log_retention_in_days = 365
 
 # FinOps: EFS lifecycle and backup controls.
 efs_throughput_mode  = "elastic"

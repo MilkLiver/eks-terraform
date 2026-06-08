@@ -10,7 +10,7 @@ locals {
 resource "aws_ssm_parameter" "smoke" {
   name        = var.parameter_name
   description = "Temporary EKS Pod Identity Parameter Store smoke test value."
-  type        = "String"
+  type        = "SecureString"
   value       = var.parameter_value
 
   tags = merge(local.tags, {

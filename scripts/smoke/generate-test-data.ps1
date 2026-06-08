@@ -46,6 +46,7 @@ parameter_value = "parameter-store-smoke-value"
 "@ | Set-Content -Path $podIdentityPath -Encoding ascii
 
 $publicSubnets = $outputs.public_subnet_ids.value
+$publicSubnetLines = ($publicSubnets | ForEach-Object { "  ""$_""," }) -join "`n"
 @"
 aws_region  = "$Region"
 project     = "$($outputs.project.value)"
@@ -54,12 +55,11 @@ environment = "$($outputs.environment.value)"
 
 vpc_id = "$($outputs.vpc_id.value)"
 public_subnet_ids = [
-  "$($publicSubnets[0])",
-  "$($publicSubnets[1])",
-  "$($publicSubnets[2])",
+$publicSubnetLines
 ]
 
 allowed_source_cidrs = ["0.0.0.0/0"]
+alb_target_cidrs     = ["$($outputs.vpc_cidr_block.value)"]
 internal             = false
 
 tags = {

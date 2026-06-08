@@ -120,7 +120,7 @@ variable "cluster_enabled_log_types" {
 variable "cluster_log_retention_in_days" {
   type        = number
   description = "CloudWatch retention for EKS control plane logs."
-  default     = 90
+  default     = 365
 }
 
 variable "kms_key_deletion_window_in_days" {
