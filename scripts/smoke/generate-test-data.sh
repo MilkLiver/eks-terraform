@@ -29,7 +29,7 @@ fi
 export AWS_REGION="$region"
 
 core_output() {
-  terraform -chdir=stacks/core output -raw "$1"
+	terraform -chdir=stacks/core output -raw "$1"
 }
 
 project="$(core_output project)"
