@@ -1,4 +1,5 @@
 data "aws_caller_identity" "current" {}
+data "aws_partition" "current" {}
 
 locals {
   parameter_role_name   = "${local.name}-parameter-reader-smoke"
@@ -7,10 +8,30 @@ locals {
   parameter_path_prefix = trimsuffix(var.parameter_name, "/")
 }
 
+data "aws_iam_policy_document" "ssm_smoke_kms" {
+  #checkov:skip=CKV_AWS_109: Smoke-test CMK uses account-root key administration so IAM can delegate least-privilege key usage.
+  #checkov:skip=CKV_AWS_111: Smoke-test CMK account-root key administration intentionally uses kms:* in the key policy.
+  #checkov:skip=CKV_AWS_356: Smoke-test CMK administration is restricted to the current AWS account root principal.
+
+  statement {
+    sid    = "EnableRootPermissions"
+    effect = "Allow"
+
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:root"]
+    }
+
+    actions   = ["kms:*"]
+    resources = ["*"]
+  }
+}
+
 resource "aws_kms_key" "ssm_smoke" {
   description             = "Temporary SSM Parameter Store smoke-test key for ${local.name}"
   deletion_window_in_days = var.ssm_kms_key_deletion_window_in_days
   enable_key_rotation     = true
+  policy                  = data.aws_iam_policy_document.ssm_smoke_kms.json
 
   tags = merge(local.tags, {
     Name = "${local.name}-ssm-smoke"
