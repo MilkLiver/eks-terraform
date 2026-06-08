@@ -31,12 +31,13 @@ resource "aws_vpc_security_group_egress_rule" "http_to_targets" {
   description       = "Allow HTTP from ALB to Kubernetes pod IP targets"
 }
 
-#checkov:skip=CKV_AWS_91: Temporary smoke-test ALB; access logging is not required for short-lived validation resources.
-#checkov:skip=CKV_AWS_131: Temporary smoke-test ALB; production ALBs should enable drop_invalid_header_fields.
-#checkov:skip=CKV_AWS_150: Deletion protection must stay disabled so cleanup scripts can remove the smoke-test ALB.
-#checkov:skip=CKV2_AWS_20: Temporary smoke test intentionally validates HTTP TargetGroupBinding behavior without ACM/TLS setup.
-#checkov:skip=CKV2_AWS_28: Temporary smoke-test ALB; WAF integration is out of scope for this validation fixture.
 resource "aws_lb" "this" {
+  #checkov:skip=CKV_AWS_91: Temporary smoke-test ALB; access logging is not required for short-lived validation resources.
+  #checkov:skip=CKV_AWS_131: Temporary smoke-test ALB; production ALBs should enable drop_invalid_header_fields.
+  #checkov:skip=CKV_AWS_150: Deletion protection must stay disabled so cleanup scripts can remove the smoke-test ALB.
+  #checkov:skip=CKV2_AWS_20: Temporary smoke test intentionally validates HTTP TargetGroupBinding behavior without ACM/TLS setup.
+  #checkov:skip=CKV2_AWS_28: Temporary smoke-test ALB; WAF integration is out of scope for this validation fixture.
+
   name               = substr(local.name, 0, 32)
   load_balancer_type = "application"
   internal           = var.internal
@@ -48,8 +49,9 @@ resource "aws_lb" "this" {
   })
 }
 
-#checkov:skip=CKV_AWS_378: Temporary smoke-test target group uses HTTP to validate Kubernetes TargetGroupBinding.
 resource "aws_lb_target_group" "service_a" {
+  #checkov:skip=CKV_AWS_378: Temporary smoke-test target group uses HTTP to validate Kubernetes TargetGroupBinding.
+
   name_prefix = "pc-a-"
   port        = 80
   protocol    = "HTTP"
@@ -73,8 +75,9 @@ resource "aws_lb_target_group" "service_a" {
   })
 }
 
-#checkov:skip=CKV_AWS_378: Temporary smoke-test target group uses HTTP to validate Kubernetes TargetGroupBinding.
 resource "aws_lb_target_group" "service_b" {
+  #checkov:skip=CKV_AWS_378: Temporary smoke-test target group uses HTTP to validate Kubernetes TargetGroupBinding.
+
   name_prefix = "pc-b-"
   port        = 80
   protocol    = "HTTP"
@@ -98,9 +101,10 @@ resource "aws_lb_target_group" "service_b" {
   })
 }
 
-#checkov:skip=CKV_AWS_2: Temporary smoke test intentionally uses HTTP; production ALBs should use HTTPS.
-#checkov:skip=CKV_AWS_103: Temporary HTTP listener has no TLS policy; production ALBs should require TLS 1.2 or newer.
 resource "aws_lb_listener" "http" {
+  #checkov:skip=CKV_AWS_2: Temporary smoke test intentionally uses HTTP; production ALBs should use HTTPS.
+  #checkov:skip=CKV_AWS_103: Temporary HTTP listener has no TLS policy; production ALBs should require TLS 1.2 or newer.
+
   load_balancer_arn = aws_lb.this.arn
   port              = 80
   protocol          = "HTTP"

@@ -7,11 +7,27 @@ locals {
   parameter_path_prefix = trimsuffix(var.parameter_name, "/")
 }
 
+resource "aws_kms_key" "ssm_smoke" {
+  description             = "Temporary SSM Parameter Store smoke-test key for ${local.name}"
+  deletion_window_in_days = var.ssm_kms_key_deletion_window_in_days
+  enable_key_rotation     = true
+
+  tags = merge(local.tags, {
+    Name = "${local.name}-ssm-smoke"
+  })
+}
+
+resource "aws_kms_alias" "ssm_smoke" {
+  name          = "alias/${local.name}-ssm-smoke"
+  target_key_id = aws_kms_key.ssm_smoke.key_id
+}
+
 resource "aws_ssm_parameter" "smoke" {
   name        = var.parameter_name
   description = "Temporary EKS Pod Identity Parameter Store smoke test value."
   type        = "SecureString"
   value       = var.parameter_value
+  key_id      = aws_kms_key.ssm_smoke.arn
 
   tags = merge(local.tags, {
     Name = var.parameter_name
@@ -96,6 +112,13 @@ data "aws_iam_policy_document" "parameter_reader" {
   }
 
   statement {
+    sid       = "DecryptSmokeParameter"
+    effect    = "Allow"
+    actions   = ["kms:Decrypt"]
+    resources = [aws_kms_key.ssm_smoke.arn]
+  }
+
+  statement {
     sid    = "ReadOnlySmokeParameterPath"
     effect = "Allow"
     actions = [
@@ -144,6 +167,9 @@ resource "aws_iam_role" "service_role" {
 }
 
 data "aws_iam_policy_document" "service_role" {
+  #checkov:skip=CKV_AWS_111: CloudWatch ListMetrics/GetMetricData require wildcard resources; this temporary smoke-test policy only grants read-only metric discovery.
+  #checkov:skip=CKV_AWS_356: CloudWatch metrics read actions do not support resource-level scoping and are limited to read-only smoke-test validation.
+
   statement {
     sid    = "AllowCloudWatchMetricsReadForSmokeTest"
     effect = "Allow"
