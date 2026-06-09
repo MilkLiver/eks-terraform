@@ -73,6 +73,26 @@ exception with rationale, or replacement validation before disabling it. Do not
 apply the removal or bypass until the user explicitly approves that exact
 scope.
 
+## Privilege Escalation Guardrail
+
+Never run a tool or shell command with elevated privileges, escalated sandbox
+permissions, or approval-requiring access unless the user explicitly approves
+that specific action first.
+
+Before requesting or using elevated access:
+
+1. Explain why normal sandbox permissions are insufficient.
+2. State the exact command or action category.
+3. State the scope of access, including whether it stays inside the repository
+   or touches files, credentials, cloud APIs, GitHub APIs, or user directories
+   outside the project.
+4. Wait for the user's explicit approval before executing.
+
+Do not treat a prior general instruction, successful previous escalation, or
+tool-level approval prompt as standing permission for future escalated actions.
+Each new elevated action requires explicit user approval unless the user has
+clearly approved that exact repeated command category for the current task.
+
 ## Validation hierarchy
 
 Prefer the strongest feasible validation, in this order:
