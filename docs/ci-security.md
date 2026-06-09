@@ -8,9 +8,13 @@ and supply-chain inventory.
 Every pull request to `develop` or `main` runs these checks:
 
 - `Super-Linter`: validates shell, Terraform, YAML, Markdown, and related files.
+- `Terraform`: runs Terraform format and validation checks.
 - `Checkov`: scans Terraform IaC policy with `soft_fail = false`.
+- `Gitleaks`: scans the repository for hardcoded secrets.
 - `Syft SBOM`: generates repository SBOM artifacts for supply-chain inventory
   and scans them with Grype for vulnerabilities.
+- `Infracost`: estimates Terraform costs from the repository's Infracost
+  project configuration.
 
 Pushes to `develop` and `main` run the same checks. The workflows can also be
 started manually with `workflow_dispatch`.
@@ -30,6 +34,27 @@ It writes both CLI output and JSON output. The GitHub Actions job summary shows:
 The failed-check list is intentionally complete. If the list becomes long, fix
 the underlying Terraform issue instead of hiding checks. Any proposal to skip,
 disable, or weaken a check requires explicit approval.
+
+## Terraform Format and Validate
+
+The Terraform workflow installs Terraform with HashiCorp's official
+`setup-terraform` action, then runs:
+
+- `terraform fmt -check -recursive -diff`
+- `terraform init -backend=false -input=false`
+- `terraform validate -no-color`
+
+Validation is intentionally backend-disabled so CI can check syntax, provider
+schemas, and module wiring without reading or writing Terraform state and
+without deploying AWS resources. The job summary lists each Terraform directory
+and whether initialization and validation passed.
+
+## Secret Scan
+
+The Gitleaks workflow uses the official Gitleaks Action to run the Gitleaks CLI
+against the repository with full Git history available. Pull request comments
+are disabled to avoid noisy automation comments; the GitHub Actions job summary
+and uploaded artifact remain enabled for review.
 
 ## SBOM
 
@@ -60,6 +85,47 @@ code-scanning permissions.
 The workflow pins Node.js 24-compatible action releases to avoid deprecated
 GitHub Actions runtime warnings.
 
+## Infracost
+
+The Infracost workflow uses the Infracost CLI to estimate Terraform resource
+costs from `infracost.yml`. It scans the reusable platform root modules that
+create cost-bearing AWS resources:
+
+- `stacks/core` with `environments/dev/core.tfvars.example`
+- `stacks/state-backend` with `environments/dev/state-backend.tfvars.example`
+
+The workflow requires the repository secret `INFRACOST_API_KEY`. It fails with
+a clear summary if the secret is missing, so the repository owner can configure
+the secret before making `Infracost cost estimate` a required status check.
+
+The Infracost report is uploaded as the `eks-terraform-infracost-report`
+artifact with a 30-day retention period.
+
+## Proposed OPA and Conftest Policies
+
+OPA and Conftest are not enabled yet. If we add them later, the best first
+policies for this repository are:
+
+- Deny public EKS API endpoints unless an explicit break-glass variable is set.
+- Deny EC2 security group ingress from `0.0.0.0/0` and `::/0`, except approved
+  public load balancer listener ports.
+- Require `Project`, `ProjectId`, and `Environment` tags on taggable AWS
+  resources.
+- Require EKS control plane audit logs to remain enabled.
+- Require EKS worker nodes to use private subnets.
+- Require S3 state buckets to use encryption, versioning, public access block,
+  and lifecycle controls.
+- Require workload AWS access to use EKS Pod Identity or IRSA instead of node
+  instance profile permissions.
+- Warn when non-production NAT gateway strategy is `one_per_az`; deny when
+  production NAT gateway strategy is `single`.
+- Deny broad IAM policy statements with `Action = "*"` or `Resource = "*"`
+  unless an approved exception field exists with a ticket reference.
+
+These are better as Terraform plan JSON policies rather than raw HCL-only
+policies because plan JSON can evaluate the final resolved values after modules,
+locals, and variables are applied.
+
 ## Official References
 
 - GitHub Actions job summaries:
@@ -68,6 +134,22 @@ GitHub Actions runtime warnings.
   <https://docs.github.com/en/actions/how-tos/writing-workflows/choosing-what-your-workflow-does/storing-and-sharing-data-from-a-workflow>
 - GitHub `actions/upload-artifact`:
   <https://github.com/actions/upload-artifact>
+- HashiCorp `setup-terraform`:
+  <https://github.com/hashicorp/setup-terraform>
+- HashiCorp Terraform fmt and validate:
+  <https://developer.hashicorp.com/terraform/cli/code>
+- Gitleaks:
+  <https://github.com/gitleaks/gitleaks>
+- Gitleaks Action:
+  <https://github.com/gitleaks/gitleaks-action>
+- Infracost GitHub Actions:
+  <https://www.infracost.io/docs/integrations/github_actions/>
+- Infracost config file:
+  <https://www.infracost.io/docs/features/config_file/>
+- Open Policy Agent Terraform:
+  <https://www.openpolicyagent.org/docs/latest/terraform/>
+- Open Policy Agent Conftest:
+  <https://www.openpolicyagent.org/ecosystem/entry/conftest>
 - Anchore SBOM Action:
   <https://github.com/anchore/sbom-action>
 - Anchore Scan Action:

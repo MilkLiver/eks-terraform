@@ -1,0 +1,84 @@
+---
+# yamllint disable rule:line-length
+name: Infracost
+
+"on":
+  pull_request:
+    branches:
+      - develop
+      - main
+  push:
+    branches:
+      - develop
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cost-estimate:
+    name: Infracost cost estimate
+    runs-on: ubuntu-latest
+
+    env:
+      INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+
+      - name: Verify Infracost API key
+        shell: bash
+        run: |
+          if [[ -z "${INFRACOST_API_KEY}" ]]; then
+            {
+              echo "## Infracost summary"
+              echo ""
+              echo "Infracost did not run because repository secret"
+              echo "\`INFRACOST_API_KEY\` is not configured."
+              echo ""
+              echo "Add the secret in GitHub repository settings before"
+              echo "making this workflow a required status check."
+            } >> "${GITHUB_STEP_SUMMARY}"
+            exit 1
+          fi
+
+      - name: Install Infracost CLI
+        shell: bash
+        run: |
+          curl -fsSL \
+            https://raw.githubusercontent.com/infracost/cli/master/scripts/install.sh \
+            | sh
+          infracost --version
+
+      - name: Generate Infracost estimate
+        shell: bash
+        run: |
+          infracost breakdown \
+            --config-file=infracost.yml \
+            --format=json \
+            --out-file=infracost-results.json
+
+      - name: Publish Infracost summary
+        shell: bash
+        run: |
+          {
+            echo "## Infracost summary"
+            echo ""
+            echo "Config: \`infracost.yml\`"
+            echo ""
+            echo '```text'
+            infracost output --path=infracost-results.json --format=table
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload Infracost artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: eks-terraform-infracost-report
+          path: infracost-results.json
+          if-no-files-found: error
+          retention-days: 30

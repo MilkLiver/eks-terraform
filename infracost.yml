@@ -1,0 +1,20 @@
+---
+version: 0.1
+
+projects:
+  - path: stacks/core
+    name: dev-core
+    terraform_var_files:
+      - ../../environments/dev/core.tfvars.example
+    dependency_paths:
+      - environments/dev/core.tfvars.example
+      - "modules/**"
+      - "stacks/core/**"
+
+  - path: stacks/state-backend
+    name: dev-state-backend
+    terraform_var_files:
+      - ../../environments/dev/state-backend.tfvars.example
+    dependency_paths:
+      - environments/dev/state-backend.tfvars.example
+      - "stacks/state-backend/**"

@@ -1,0 +1,92 @@
+---
+# yamllint disable rule:line-length
+name: Terraform
+
+"on":
+  pull_request:
+    branches:
+      - develop
+      - main
+  push:
+    branches:
+      - develop
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  terraform-checks:
+    name: Terraform fmt and validate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+
+      # hashicorp/setup-terraform v4
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
+        with:
+          terraform_version: "1.14.6"
+          terraform_wrapper: false
+
+      - name: Terraform fmt check
+        shell: bash
+        run: terraform fmt -check -recursive -diff
+
+      - name: Terraform validate all modules
+        shell: bash
+        run: |
+          set +e
+
+          mapfile -t terraform_dirs < <(
+            find . \
+              -path '*/.terraform' -prune -o \
+              -name '*.tf' -print |
+              xargs -r -n1 dirname |
+              sort -u
+          )
+
+          {
+            echo "## Terraform validation summary"
+            echo ""
+            echo "| Directory | Init | Validate |"
+            echo "|---|---|---|"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+          failed=0
+
+          for dir in "${terraform_dirs[@]}"; do
+            echo "::group::${dir}"
+
+            terraform -chdir="${dir}" init -backend=false -input=false
+            init_status="$?"
+
+            if [[ "${init_status}" == "0" ]]; then
+              terraform -chdir="${dir}" validate -no-color
+              validate_status="$?"
+            else
+              validate_status="skipped"
+            fi
+
+            if [[ "${init_status}" == "0" && "${validate_status}" == "0" ]]; then
+              init_result="Pass"
+              validate_result="Pass"
+            else
+              failed=1
+              init_result=$([[ "${init_status}" == "0" ]] && echo "Pass" || echo "Fail")
+              validate_result=$([[ "${validate_status}" == "0" ]] && echo "Pass" || echo "Fail")
+            fi
+
+            {
+              echo "| \`${dir#./}\` | ${init_result} | ${validate_result} |"
+            } >> "${GITHUB_STEP_SUMMARY}"
+
+            echo "::endgroup::"
+          done
+
+          exit "${failed}"
