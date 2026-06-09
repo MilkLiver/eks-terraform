@@ -1,6 +1,6 @@
 ---
 # yamllint disable rule:line-length
-name: SBOM
+name: Syft SBOM
 
 "on":
   pull_request:
@@ -16,9 +16,12 @@ name: SBOM
 permissions:
   contents: read
 
+env:
+  GRYPE_FAIL_SEVERITIES: '["High","Critical"]'
+
 jobs:
   generate-sbom:
-    name: Generate SBOM
+    name: Syft SBOM scan
     runs-on: ubuntu-latest
 
     steps:
@@ -31,9 +34,9 @@ jobs:
         shell: bash
         run: mkdir -p sbom
 
-      # anchore/sbom-action v0.20.6
-      - name: Generate CycloneDX SBOM
-        uses: anchore/sbom-action@f8bdd1d8ac5e901a77a92f111440fdb1b593736b
+      # anchore/sbom-action v0.24.0
+      - name: Run Syft CycloneDX SBOM scan
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610
         with:
           path: .
           format: cyclonedx-json
@@ -41,9 +44,9 @@ jobs:
           upload-artifact: false
           upload-release-assets: false
 
-      # anchore/sbom-action v0.20.6
-      - name: Generate SPDX SBOM
-        uses: anchore/sbom-action@f8bdd1d8ac5e901a77a92f111440fdb1b593736b
+      # anchore/sbom-action v0.24.0
+      - name: Run Syft SPDX SBOM scan
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610
         with:
           path: .
           format: spdx-json
@@ -63,23 +66,110 @@ jobs:
           spdx_sha="$(sha256sum "${spdx_file}" | cut -d ' ' -f 1)"
 
           {
-            echo "## SBOM summary"
+            echo "## Syft SBOM summary"
+            echo ""
+            echo "Scanner: Syft via Anchore SBOM Action."
             echo ""
             echo "| Format | File | Items | SHA256 |"
             echo "|---|---|---:|---|"
             echo "| CycloneDX JSON | \`${cyclonedx_file}\` | ${cyclonedx_components} | \`${cyclonedx_sha}\` |"
             echo "| SPDX JSON | \`${spdx_file}\` | ${spdx_packages} | \`${spdx_sha}\` |"
             echo ""
-            echo "Artifact: \`eks-terraform-sbom\`"
+            echo "Artifact: \`eks-terraform-syft-grype-reports\`"
             echo ""
             echo "Target: repository source directory at commit \`${GITHUB_SHA}\`."
           } >> "${GITHUB_STEP_SUMMARY}"
 
-      # actions/upload-artifact v4.6.2
-      - name: Upload SBOM artifacts
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      # anchore/scan-action v7.4.0
+      - name: Run Grype vulnerability scan from Syft SBOM
+        id: grype
+        continue-on-error: true
+        uses: anchore/scan-action@e1165082ffb1fe366ebaf02d8526e7c4989ea9d2
         with:
-          name: eks-terraform-sbom
+          sbom: sbom/eks-terraform.spdx.json
+          output-format: json
+          output-file: sbom/eks-terraform.grype.json
+          fail-build: false
+
+      - name: Publish Grype vulnerability summary
+        shell: bash
+        run: |
+          report="sbom/eks-terraform.grype.json"
+
+          {
+            echo "## Grype vulnerability summary"
+            echo ""
+
+            if [[ ! -s "${report}" ]]; then
+              echo "Grype did not produce a JSON report. Review the action log."
+              exit 1
+            fi
+
+            total="$(jq '.matches | length' "${report}")"
+            critical="$(jq '[.matches[]? | select(.vulnerability.severity == "Critical")] | length' "${report}")"
+            high="$(jq '[.matches[]? | select(.vulnerability.severity == "High")] | length' "${report}")"
+            medium="$(jq '[.matches[]? | select(.vulnerability.severity == "Medium")] | length' "${report}")"
+            low="$(jq '[.matches[]? | select(.vulnerability.severity == "Low")] | length' "${report}")"
+            negligible="$(jq '[.matches[]? | select(.vulnerability.severity == "Negligible")] | length' "${report}")"
+            unknown="$(jq '[.matches[]? | select(.vulnerability.severity == "Unknown")] | length' "${report}")"
+
+            echo "| Severity | Count |"
+            echo "|---|---:|"
+            echo "| Critical | ${critical} |"
+            echo "| High | ${high} |"
+            echo "| Medium | ${medium} |"
+            echo "| Low | ${low} |"
+            echo "| Negligible | ${negligible} |"
+            echo "| Unknown | ${unknown} |"
+            echo "| Total | ${total} |"
+            echo ""
+            echo "Report: \`${report}\`"
+            echo ""
+
+            if [[ "${total}" != "0" ]]; then
+              echo "### Vulnerabilities"
+              echo ""
+              echo "| Severity | ID | Package | Installed | Fixed in | Locations |"
+              echo "|---|---|---|---|---|---|"
+              jq -r '
+                .matches[]?
+                | {
+                    severity: (.vulnerability.severity // "Unknown"),
+                    id: (.vulnerability.id // "-"),
+                    package: (.artifact.name // "-"),
+                    installed: (.artifact.version // "-"),
+                    fixed: ((.vulnerability.fix.versions // []) | if length == 0 then "-" else join(", ") end),
+                    locations: ((.artifact.locations // []) | map(.path // .realPath // "-") | unique | join("<br>"))
+                  }
+                | "| \(.severity) | `\(.id)` | `\(.package)` | `\(.installed)` | `\(.fixed)` | \(.locations) |"
+              ' "${report}"
+            else
+              echo "No vulnerabilities found by Grype."
+            fi
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Enforce Grype vulnerability threshold
+        shell: bash
+        run: |
+          report="sbom/eks-terraform.grype.json"
+          blocking_count="$(
+            jq --argjson fail_severities "${GRYPE_FAIL_SEVERITIES}" '
+              [.matches[]?
+               | select(.vulnerability.severity as $severity
+                        | $fail_severities | index($severity))] | length
+            ' "${report}"
+          )"
+
+          if [[ "${blocking_count}" != "0" ]]; then
+            echo "Grype found ${blocking_count} high or critical vulnerabilities."
+            exit 1
+          fi
+
+      # actions/upload-artifact v7.0.1
+      - name: Upload SBOM and vulnerability artifacts
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: eks-terraform-syft-grype-reports
           path: sbom/*.json
           if-no-files-found: error
           retention-days: 30
