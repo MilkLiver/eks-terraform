@@ -45,5 +45,4 @@ jobs:
           VALIDATE_CHECKOV: false
           VALIDATE_JSCPD: false
           VALIDATE_MARKDOWN_PRETTIER: false
-          VALIDATE_TERRAFORM_TFLINT: false
           VALIDATE_TRIVY: false
