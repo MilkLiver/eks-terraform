@@ -62,6 +62,12 @@ variable "enable_efs_backup" {
   default     = true
 }
 
+variable "efs_kms_key_deletion_window_in_days" {
+  type        = number
+  description = "KMS key deletion window in days for the EFS customer managed key."
+  default     = 30
+}
+
 variable "tags" {
   type        = map(string)
   description = "Tags."

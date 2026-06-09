@@ -1,4 +1,5 @@
 data "aws_caller_identity" "current" {}
+data "aws_partition" "current" {}
 
 locals {
   parameter_role_name   = "${local.name}-parameter-reader-smoke"
@@ -7,11 +8,47 @@ locals {
   parameter_path_prefix = trimsuffix(var.parameter_name, "/")
 }
 
+data "aws_iam_policy_document" "ssm_smoke_kms" {
+  #checkov:skip=CKV_AWS_109: Smoke-test CMK uses account-root key administration so IAM can delegate least-privilege key usage.
+  #checkov:skip=CKV_AWS_111: Smoke-test CMK account-root key administration intentionally uses kms:* in the key policy.
+  #checkov:skip=CKV_AWS_356: Smoke-test CMK administration is restricted to the current AWS account root principal.
+
+  statement {
+    sid    = "EnableRootPermissions"
+    effect = "Allow"
+
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:root"]
+    }
+
+    actions   = ["kms:*"]
+    resources = ["*"]
+  }
+}
+
+resource "aws_kms_key" "ssm_smoke" {
+  description             = "Temporary SSM Parameter Store smoke-test key for ${local.name}"
+  deletion_window_in_days = var.ssm_kms_key_deletion_window_in_days
+  enable_key_rotation     = true
+  policy                  = data.aws_iam_policy_document.ssm_smoke_kms.json
+
+  tags = merge(local.tags, {
+    Name = "${local.name}-ssm-smoke"
+  })
+}
+
+resource "aws_kms_alias" "ssm_smoke" {
+  name          = "alias/${local.name}-ssm-smoke"
+  target_key_id = aws_kms_key.ssm_smoke.key_id
+}
+
 resource "aws_ssm_parameter" "smoke" {
   name        = var.parameter_name
   description = "Temporary EKS Pod Identity Parameter Store smoke test value."
-  type        = "String"
+  type        = "SecureString"
   value       = var.parameter_value
+  key_id      = aws_kms_key.ssm_smoke.arn
 
   tags = merge(local.tags, {
     Name = var.parameter_name
@@ -96,6 +133,13 @@ data "aws_iam_policy_document" "parameter_reader" {
   }
 
   statement {
+    sid       = "DecryptSmokeParameter"
+    effect    = "Allow"
+    actions   = ["kms:Decrypt"]
+    resources = [aws_kms_key.ssm_smoke.arn]
+  }
+
+  statement {
     sid    = "ReadOnlySmokeParameterPath"
     effect = "Allow"
     actions = [
@@ -144,6 +188,9 @@ resource "aws_iam_role" "service_role" {
 }
 
 data "aws_iam_policy_document" "service_role" {
+  #checkov:skip=CKV_AWS_111: CloudWatch ListMetrics/GetMetricData require wildcard resources; this temporary smoke-test policy only grants read-only metric discovery.
+  #checkov:skip=CKV_AWS_356: CloudWatch metrics read actions do not support resource-level scoping and are limited to read-only smoke-test validation.
+
   statement {
     sid    = "AllowCloudWatchMetricsReadForSmokeTest"
     effect = "Allow"

@@ -2,9 +2,47 @@ locals {
   oidc_provider_host = replace(var.cluster_oidc_provider_url, "https://", "")
 }
 
+data "aws_caller_identity" "current" {}
+
+data "aws_iam_policy_document" "efs_kms" {
+  #checkov:skip=CKV_AWS_109: EFS CMK uses the AWS-recommended account-root key administration statement so IAM can delegate least-privilege key usage.
+  #checkov:skip=CKV_AWS_111: EFS CMK account-root key administration intentionally uses kms:* on this key policy; data plane usage remains service-scoped by IAM.
+  #checkov:skip=CKV_AWS_356: EFS CMK account-root key administration is restricted to the current AWS account root principal.
+
+  statement {
+    sid    = "EnableRootPermissions"
+    effect = "Allow"
+
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"]
+    }
+
+    actions   = ["kms:*"]
+    resources = ["*"]
+  }
+}
+
+resource "aws_kms_key" "efs" {
+  description             = "EFS encryption key for ${var.name}"
+  deletion_window_in_days = var.efs_kms_key_deletion_window_in_days
+  enable_key_rotation     = true
+  policy                  = data.aws_iam_policy_document.efs_kms.json
+
+  tags = merge(var.tags, {
+    Name = "${var.name}-efs"
+  })
+}
+
+resource "aws_kms_alias" "efs" {
+  name          = "alias/${var.name}-efs"
+  target_key_id = aws_kms_key.efs.key_id
+}
+
 resource "aws_efs_file_system" "this" {
   creation_token   = var.name
   encrypted        = true
+  kms_key_id       = aws_kms_key.efs.arn
   performance_mode = var.efs_performance_mode
   throughput_mode  = var.efs_throughput_mode
 

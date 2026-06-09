@@ -52,6 +52,27 @@ For difficult tasks with measurable output, use an eval-driven loop:
 - Re-run the eval after meaningful changes.
 - Keep the best-scoring version unless the new version is clearly better.
 
+## Removal and Validation Guardrail
+
+Before removing, disabling, excluding, skipping, weakening, or bypassing
+anything, first explain the proposed change, impact, and safer alternatives to
+the user and wait for explicit approval.
+
+This approval gate is required especially for:
+
+- tests, smoke tests, validation commands, CI checks, linter rules, security scans,
+  policy checks, branch protection, or required status checks
+- safeguards, encryption, logging, monitoring, IAM boundaries, RBAC, network
+  restrictions, lifecycle protections, backup settings, or cleanup controls
+- scripts, workflows, docs, skills, config, examples, or fixtures that support
+  verification or safe operation
+
+Prefer fixing the underlying issue over removing a check. If a check is noisy
+or mismatched to the repository, propose a scoped configuration, resource-level
+exception with rationale, or replacement validation before disabling it. Do not
+apply the removal or bypass until the user explicitly approves that exact
+scope.
+
 ## Validation hierarchy
 
 Prefer the strongest feasible validation, in this order:
@@ -93,6 +114,6 @@ If validation was not possible, include exact commands for the user to run.
 
 ## References
 
-- OpenAI Codex Best Practices: https://developers.openai.com/codex/learn/best-practices
-- OpenAI Iterate on difficult problems with Codex: https://developers.openai.com/codex/use-cases/iterate-on-difficult-problems
-- OpenAI AGENTS.md Guide: https://developers.openai.com/codex/guides/agents-md
+- [OpenAI Codex Best Practices](https://developers.openai.com/codex/learn/best-practices)
+- [OpenAI Iterate on difficult problems with Codex](https://developers.openai.com/codex/use-cases/iterate-on-difficult-problems)
+- [OpenAI AGENTS.md Guide](https://developers.openai.com/codex/guides/agents-md)

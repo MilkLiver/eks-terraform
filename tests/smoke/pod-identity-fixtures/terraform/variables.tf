@@ -57,6 +57,12 @@ variable "parameter_value" {
   default     = "parameter-store-smoke-value"
 }
 
+variable "ssm_kms_key_deletion_window_in_days" {
+  description = "KMS key deletion window in days for the temporary SSM Parameter Store smoke-test key."
+  type        = number
+  default     = 30
+}
+
 variable "parameter_namespace" {
   description = "Kubernetes namespace for the Parameter Store smoke test."
   type        = string

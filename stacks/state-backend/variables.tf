@@ -39,6 +39,12 @@ variable "force_destroy_state_bucket" {
   default     = false
 }
 
+variable "noncurrent_state_version_retention_days" {
+  description = "Number of days to retain noncurrent Terraform state object versions."
+  type        = number
+  default     = 365
+}
+
 variable "allowed_principal_arns" {
   description = "Optional IAM principal ARNs allowed to read/write state. Empty means no restrictive bucket policy is created."
   type        = list(string)

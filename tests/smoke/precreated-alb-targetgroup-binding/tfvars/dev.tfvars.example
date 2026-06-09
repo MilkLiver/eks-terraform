@@ -10,6 +10,7 @@ public_subnet_ids = [
 ]
 
 allowed_source_cidrs = ["0.0.0.0/0"]
+alb_target_cidrs     = ["10.0.0.0/16"]
 internal             = false
 
 tags = {

@@ -1,0 +1,85 @@
+---
+# yamllint disable rule:line-length
+name: SBOM
+
+"on":
+  pull_request:
+    branches:
+      - develop
+      - main
+  push:
+    branches:
+      - develop
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate-sbom:
+    name: Generate SBOM
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+
+      - name: Create SBOM output directory
+        shell: bash
+        run: mkdir -p sbom
+
+      # anchore/sbom-action v0.20.6
+      - name: Generate CycloneDX SBOM
+        uses: anchore/sbom-action@f8bdd1d8ac5e901a77a92f111440fdb1b593736b
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: sbom/eks-terraform.cyclonedx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      # anchore/sbom-action v0.20.6
+      - name: Generate SPDX SBOM
+        uses: anchore/sbom-action@f8bdd1d8ac5e901a77a92f111440fdb1b593736b
+        with:
+          path: .
+          format: spdx-json
+          output-file: sbom/eks-terraform.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Publish SBOM summary
+        shell: bash
+        run: |
+          cyclonedx_file="sbom/eks-terraform.cyclonedx.json"
+          spdx_file="sbom/eks-terraform.spdx.json"
+
+          cyclonedx_components="$(jq '.components | length // 0' "${cyclonedx_file}")"
+          spdx_packages="$(jq '.packages | length // 0' "${spdx_file}")"
+          cyclonedx_sha="$(sha256sum "${cyclonedx_file}" | cut -d ' ' -f 1)"
+          spdx_sha="$(sha256sum "${spdx_file}" | cut -d ' ' -f 1)"
+
+          {
+            echo "## SBOM summary"
+            echo ""
+            echo "| Format | File | Items | SHA256 |"
+            echo "|---|---|---:|---|"
+            echo "| CycloneDX JSON | \`${cyclonedx_file}\` | ${cyclonedx_components} | \`${cyclonedx_sha}\` |"
+            echo "| SPDX JSON | \`${spdx_file}\` | ${spdx_packages} | \`${spdx_sha}\` |"
+            echo ""
+            echo "Artifact: \`eks-terraform-sbom\`"
+            echo ""
+            echo "Target: repository source directory at commit \`${GITHUB_SHA}\`."
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      # actions/upload-artifact v4.6.2
+      - name: Upload SBOM artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: eks-terraform-sbom
+          path: sbom/*.json
+          if-no-files-found: error
+          retention-days: 30
