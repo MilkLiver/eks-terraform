@@ -8,30 +8,30 @@ local_port="9443"
 
 while [[ $# -gt 0 ]]; do
 	case "$1" in
-		--environment)
-			environment="${2:-}"
-			shift 2
-			;;
-		--profile)
-			profile="${2:-}"
-			shift 2
-			;;
-		--region)
-			region="${2:-}"
-			shift 2
-			;;
-		--local-port)
-			local_port="${2:-}"
-			shift 2
-			;;
-		-h | --help)
-			echo "Usage: scripts/smoke/generate-test-data.sh [--environment dev] [--profile PROFILE] [--region REGION] [--local-port 9443]"
-			exit 0
-			;;
-		*)
-			echo "Unknown argument: $1" >&2
-			exit 2
-			;;
+	--environment)
+		environment="${2:-}"
+		shift 2
+		;;
+	--profile)
+		profile="${2:-}"
+		shift 2
+		;;
+	--region)
+		region="${2:-}"
+		shift 2
+		;;
+	--local-port)
+		local_port="${2:-}"
+		shift 2
+		;;
+	-h | --help)
+		echo "Usage: scripts/smoke/generate-test-data.sh [--environment dev] [--profile PROFILE] [--region REGION] [--local-port 9443]"
+		exit 0
+		;;
+	*)
+		echo "Unknown argument: $1" >&2
+		exit 2
+		;;
 	esac
 done
 
@@ -59,7 +59,7 @@ pod_identity_path="tests/smoke/pod-identity-fixtures/tfvars/${environment}.tfvar
 precreated_alb_path="tests/smoke/precreated-alb-targetgroup-binding/tfvars/${environment}.tfvars"
 mkdir -p "$(dirname "$pod_identity_path")" "$(dirname "$precreated_alb_path")"
 
-cat > "$pod_identity_path" <<EOF
+cat >"$pod_identity_path" <<EOF
 aws_region  = "$region"
 project     = "$project"
 project_id  = "$project_id"
@@ -75,7 +75,7 @@ parameter_name  = "/$project/$environment/smoke/parameter-store"
 parameter_value = "parameter-store-smoke-value"
 EOF
 
-cat > "$precreated_alb_path" <<EOF
+cat >"$precreated_alb_path" <<EOF
 aws_region  = "$region"
 project     = "$project"
 project_id  = "$project_id"
