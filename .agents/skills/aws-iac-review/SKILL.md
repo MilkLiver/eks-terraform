@@ -19,6 +19,26 @@ Review changes in this order:
 8. Testability and validation.
 9. Documentation impact.
 
+## Removal and Check-Weakening Review Gate
+
+Treat removal, disabling, exclusion, skip rules, soft-fail changes, or weakening
+of validation as review-sensitive changes. This includes Terraform validation,
+plans, smoke tests, CI workflows, linters, Checkov/tfsec/Trivy scans, policy
+checks, required status checks, branch protection, and runtime safety controls.
+
+Before making such a change, explain:
+
+- what is being removed, disabled, skipped, or weakened
+- why fixing the underlying issue is not enough
+- what risk or coverage is lost
+- what narrower alternative exists
+- whether the user explicitly approved that exact scope
+
+Do not proceed with the removal or bypass until the user explicitly approves it.
+During review, flag unapproved weakening of checks or safeguards as at least
+`HIGH`, and `BLOCKER` when it affects merge gates, security scans, production
+safety controls, or infrastructure destruction protection.
+
 ## Terraform PR Checklist
 
 - [ ] `terraform fmt` compatible.
@@ -33,6 +53,9 @@ Review changes in this order:
 - [ ] Outputs do not leak secrets.
 - [ ] Tags applied consistently.
 - [ ] Plan reviewed for replacements/destruction.
+- [ ] No tests, CI checks, security scans, required checks, or safeguards were
+      removed, disabled, excluded, skipped, or weakened without explicit user
+      approval and documented rationale.
 
 ## EKS PR Checklist
 
