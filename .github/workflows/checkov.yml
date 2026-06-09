@@ -76,7 +76,7 @@ jobs:
               echo "|---|---|---|"
               jq -r '
                 [if type == "array" then .[] else . end
-                 | .results.failed_checks[]?][0:20][]
+                 | .results.failed_checks[]?][]
                 | "| `\(.check_id)` \(.check_name | gsub("\\|"; "\\\\|")) | `\(.resource)` | `\(.file_path):\(.file_line_range[0] // "-")` |"
               ' "${report}"
               echo ""

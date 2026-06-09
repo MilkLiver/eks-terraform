@@ -42,6 +42,7 @@ docs                      # Human-readable design, deployment, and operation doc
 - [Workload IAM and Pod Identity](docs/workload-iam.md)
 - [Bastion access modes](docs/bastion-access.md)
 - [Smoke test guide](docs/smoke-tests.md)
+- [CI security checks](docs/ci-security.md)
 - [Codex Agent Framework](.agents/docs/codex-agent-framework/README.md)
 
 ## Important Private Endpoint Note
