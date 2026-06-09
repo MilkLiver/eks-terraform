@@ -31,7 +31,7 @@ Before making such a change, explain:
 - what is being removed, disabled, skipped, or weakened
 - why fixing the underlying issue is not enough
 - what risk or coverage is lost
-- what narrower alternative exists
+- what narrower alternative or trade-off exists
 - whether the user explicitly approved that exact scope
 
 Do not proceed with the removal or bypass until the user explicitly approves it.
@@ -77,7 +77,7 @@ When reviewing, classify findings:
 
 - `BLOCKER`: must fix before merge.
 - `HIGH`: strong production risk; fix unless explicitly accepted.
-- `MEDIUM`: should fix or document tradeoff.
+- `MEDIUM`: should fix or document trade-off.
 - `LOW`: cleanup or maintainability improvement.
 - `QUESTION`: clarify requirement or assumption.
 

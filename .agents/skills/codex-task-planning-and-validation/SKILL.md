@@ -60,7 +60,7 @@ the user and wait for explicit approval.
 
 This approval gate is required especially for:
 
-- tests, smoke tests, validation commands, CI checks, lint rules, security scans,
+- tests, smoke tests, validation commands, CI checks, linter rules, security scans,
   policy checks, branch protection, or required status checks
 - safeguards, encryption, logging, monitoring, IAM boundaries, RBAC, network
   restrictions, lifecycle protections, backup settings, or cleanup controls
@@ -114,6 +114,6 @@ If validation was not possible, include exact commands for the user to run.
 
 ## References
 
-- OpenAI Codex Best Practices: https://developers.openai.com/codex/learn/best-practices
-- OpenAI Iterate on difficult problems with Codex: https://developers.openai.com/codex/use-cases/iterate-on-difficult-problems
-- OpenAI AGENTS.md Guide: https://developers.openai.com/codex/guides/agents-md
+- [OpenAI Codex Best Practices](https://developers.openai.com/codex/learn/best-practices)
+- [OpenAI Iterate on difficult problems with Codex](https://developers.openai.com/codex/use-cases/iterate-on-difficult-problems)
+- [OpenAI AGENTS.md Guide](https://developers.openai.com/codex/guides/agents-md)
