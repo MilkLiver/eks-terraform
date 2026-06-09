@@ -9,7 +9,7 @@ The design follows the AWS EKS best-practice guidance for private endpoint acces
 ```text
 stacks/core               # AWS-only resources: VPC, endpoints, EKS, node groups, EFS, EKS/CloudWatch add-ons
 stacks/addons             # Kubernetes/Helm resources: ingress controller, StorageClass
-stacks/state-backend      # Optional S3/KMS remote state bootstrap using S3 native lock files
+stacks/state-backend      # Optional S3/KMS remote state bootstrap using S3 native lockfiles
 environments/dev/*.tfvars.example # Dev environment input values only; copy to ignored .tfvars for local use
 scripts/terraform         # Shared Terraform runners, separated from environment config
 scripts/platform          # One-command platform apply/destroy orchestration
@@ -211,4 +211,4 @@ associated role and call AWS APIs; see `examples/workload-iam/pod-identity-servi
 - AWS EKS Reliability guidance: EKS control planes run across multiple AZs, and managed node groups span the AZs represented by the subnets supplied.
 - AWS EKS Cost Optimization guidance: right-size workloads, reduce unused capacity, use autoscaling, and consider lower-cost capacity types such as Spot for interruption-tolerant workloads.
 - HashiCorp Terraform module guidance: non-trivial Terraform should be organized with modules, and root modules should call child modules.
-- HashiCorp Terraform S3 backend guidance: use S3 native lock files with `use_lockfile = true`; DynamoDB-based locking is deprecated and is not created by this project.
+- HashiCorp Terraform S3 backend guidance: use S3 native lockfiles with `use_lockfile = true`; DynamoDB-based locking is deprecated and is not created by this project.

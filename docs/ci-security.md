@@ -43,7 +43,7 @@ artifact with a 30-day retention period. The SBOM files are generated pipeline
 artifacts and should not be committed to the repository unless a release policy
 explicitly requires committed SBOMs.
 
-The SBOM job summary includes the format, file name, package or component
+The SBOM job summary includes the format, filename, package or component
 count, SHA256 digest, and commit SHA. The workflow only needs `contents: read`
 because it scans repository content and uploads a workflow artifact. It does
 not need AWS credentials or GitHub code-scanning permissions.
