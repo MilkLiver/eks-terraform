@@ -47,6 +47,8 @@ The Syft SBOM job summary includes the format, filename, package or component
 count, SHA256 digest, scanner name, and commit SHA. The workflow only needs
 `contents: read` because it scans repository content and uploads a workflow
 artifact. It does not need AWS credentials or GitHub code-scanning permissions.
+The workflow pins Node.js 24-compatible action releases to avoid deprecated
+GitHub Actions runtime warnings.
 
 ## Official References
 

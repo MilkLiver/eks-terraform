@@ -31,9 +31,9 @@ jobs:
         shell: bash
         run: mkdir -p sbom
 
-      # anchore/sbom-action v0.20.6
+      # anchore/sbom-action v0.24.0
       - name: Run Syft CycloneDX SBOM scan
-        uses: anchore/sbom-action@f8bdd1d8ac5e901a77a92f111440fdb1b593736b
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610
         with:
           path: .
           format: cyclonedx-json
@@ -41,9 +41,9 @@ jobs:
           upload-artifact: false
           upload-release-assets: false
 
-      # anchore/sbom-action v0.20.6
+      # anchore/sbom-action v0.24.0
       - name: Run Syft SPDX SBOM scan
-        uses: anchore/sbom-action@f8bdd1d8ac5e901a77a92f111440fdb1b593736b
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610
         with:
           path: .
           format: spdx-json
@@ -77,9 +77,9 @@ jobs:
             echo "Target: repository source directory at commit \`${GITHUB_SHA}\`."
           } >> "${GITHUB_STEP_SUMMARY}"
 
-      # actions/upload-artifact v4.6.2
+      # actions/upload-artifact v7.0.1
       - name: Upload SBOM artifacts
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: eks-terraform-syft-sbom
           path: sbom/*.json
