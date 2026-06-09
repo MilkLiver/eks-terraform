@@ -1,6 +1,6 @@
 ---
 # yamllint disable rule:line-length
-name: SBOM
+name: Syft SBOM
 
 "on":
   pull_request:
@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   generate-sbom:
-    name: Generate SBOM
+    name: Syft SBOM scan
     runs-on: ubuntu-latest
 
     steps:
@@ -32,7 +32,7 @@ jobs:
         run: mkdir -p sbom
 
       # anchore/sbom-action v0.20.6
-      - name: Generate CycloneDX SBOM
+      - name: Run Syft CycloneDX SBOM scan
         uses: anchore/sbom-action@f8bdd1d8ac5e901a77a92f111440fdb1b593736b
         with:
           path: .
@@ -42,7 +42,7 @@ jobs:
           upload-release-assets: false
 
       # anchore/sbom-action v0.20.6
-      - name: Generate SPDX SBOM
+      - name: Run Syft SPDX SBOM scan
         uses: anchore/sbom-action@f8bdd1d8ac5e901a77a92f111440fdb1b593736b
         with:
           path: .
@@ -63,14 +63,16 @@ jobs:
           spdx_sha="$(sha256sum "${spdx_file}" | cut -d ' ' -f 1)"
 
           {
-            echo "## SBOM summary"
+            echo "## Syft SBOM summary"
+            echo ""
+            echo "Scanner: Syft via Anchore SBOM Action."
             echo ""
             echo "| Format | File | Items | SHA256 |"
             echo "|---|---|---:|---|"
             echo "| CycloneDX JSON | \`${cyclonedx_file}\` | ${cyclonedx_components} | \`${cyclonedx_sha}\` |"
             echo "| SPDX JSON | \`${spdx_file}\` | ${spdx_packages} | \`${spdx_sha}\` |"
             echo ""
-            echo "Artifact: \`eks-terraform-sbom\`"
+            echo "Artifact: \`eks-terraform-syft-sbom\`"
             echo ""
             echo "Target: repository source directory at commit \`${GITHUB_SHA}\`."
           } >> "${GITHUB_STEP_SUMMARY}"
@@ -79,7 +81,7 @@ jobs:
       - name: Upload SBOM artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: eks-terraform-sbom
+          name: eks-terraform-syft-sbom
           path: sbom/*.json
           if-no-files-found: error
           retention-days: 30
