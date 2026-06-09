@@ -96,11 +96,16 @@ create cost-bearing AWS resources:
 - `stacks/core` with `environments/dev/core.tfvars.example`
 - `stacks/state-backend` with `environments/dev/state-backend.tfvars.example`
 
-The workflow requires the repository secret `INFRACOST_API_KEY`. It fails with
-a clear summary if the secret is missing, so the repository owner can configure
-the secret before making `Infracost cost estimate` a required status check.
-The job is attached to the `ci` GitHub environment so secret use is explicit in
-the workflow.
+The workflow requires the repository secret
+`INFRACOST_CLI_AUTHENTICATION_TOKEN`. It fails with a clear summary if the
+secret is missing, so the repository owner can configure the secret before
+making `Infracost cost estimate` a required status check. The job is attached
+to the `ci` GitHub environment so secret use is explicit in the workflow.
+
+Infracost's current CLI uses `infracost scan` and requires
+`INFRACOST_CLI_AUTHENTICATION_TOKEN` for non-interactive CI/CD environments.
+Do not reuse older `INFRACOST_API_KEY` secrets when migrating to this CLI flow;
+generate a fresh CI token from the current Infracost setup flow.
 
 The Infracost report is uploaded as the `eks-terraform-infracost-report`
 artifact with a 30-day retention period.

@@ -23,7 +23,7 @@ jobs:
     environment: ci
 
     env:
-      INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
+      INFRACOST_CLI_AUTHENTICATION_TOKEN: ${{ secrets.INFRACOST_CLI_AUTHENTICATION_TOKEN }}
 
     steps:
       - name: Checkout repository
@@ -34,12 +34,12 @@ jobs:
       - name: Verify Infracost API key
         shell: bash
         run: |
-          if [[ -z "${INFRACOST_API_KEY}" ]]; then
+          if [[ -z "${INFRACOST_CLI_AUTHENTICATION_TOKEN}" ]]; then
             {
               echo "## Infracost summary"
               echo ""
               echo "Infracost did not run because repository secret"
-              echo "\`INFRACOST_API_KEY\` is not configured."
+              echo "\`INFRACOST_CLI_AUTHENTICATION_TOKEN\` is not configured."
               echo ""
               echo "Add the secret in GitHub repository settings before"
               echo "making this workflow a required status check."
@@ -58,10 +58,7 @@ jobs:
       - name: Generate Infracost estimate
         shell: bash
         run: |
-          infracost breakdown \
-            --config-file=infracost.yml \
-            --format=json \
-            --out-file=infracost-results.json
+          infracost scan --json > infracost-results.json
 
       - name: Publish Infracost summary
         shell: bash
@@ -72,7 +69,7 @@ jobs:
             echo "Config: \`infracost.yml\`"
             echo ""
             echo '```text'
-            infracost output --path=infracost-results.json --format=table
+            infracost inspect --file=infracost-results.json --summary
             echo '```'
           } >> "${GITHUB_STEP_SUMMARY}"
 
