@@ -54,7 +54,9 @@ and whether initialization and validation passed.
 The Gitleaks workflow uses the official Gitleaks Action to run the Gitleaks CLI
 against the repository with full Git history available. Pull request comments
 are disabled to avoid noisy automation comments; the GitHub Actions job summary
-and uploaded artifact remain enabled for review.
+and uploaded artifact remain enabled for review. The workflow grants
+`pull-requests: read` because the action reads the pull request commit list
+when it runs on pull request events.
 
 ## SBOM
 
@@ -97,6 +99,8 @@ create cost-bearing AWS resources:
 The workflow requires the repository secret `INFRACOST_API_KEY`. It fails with
 a clear summary if the secret is missing, so the repository owner can configure
 the secret before making `Infracost cost estimate` a required status check.
+The job is attached to the `ci` GitHub environment so secret use is explicit in
+the workflow.
 
 The Infracost report is uploaded as the `eks-terraform-infracost-report`
 artifact with a 30-day retention period.

@@ -46,8 +46,8 @@ jobs:
           mapfile -t terraform_dirs < <(
             find . \
               -path '*/.terraform' -prune -o \
-              -name '*.tf' -print |
-              xargs -r -n1 dirname |
+              -name '*.tf' -print0 |
+              xargs -0 -r -n1 dirname |
               sort -u
           )
 

@@ -20,6 +20,7 @@ jobs:
   cost-estimate:
     name: Infracost cost estimate
     runs-on: ubuntu-latest
+    environment: ci
 
     env:
       INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
