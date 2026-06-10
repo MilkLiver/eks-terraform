@@ -43,6 +43,7 @@ when available:
 
 | Task type | Required skills |
 |---|---|
+| All tasks | `agent-mandatory-guardrails` |
 | Codex configuration, workflow, prompting, AGENTS.md, or skills | `codex-agent-best-practices`, `codex-task-planning-and-validation` |
 | Complex, ambiguous, multi-step, migration, debugging, or PR review work | `codex-task-planning-and-validation` plus all domain-specific skills |
 | Any Terraform work | `aws-terraform-best-practices`, `terraform-repository-structure`, `terraform-module-design`, `terraform-security-and-state`, `codex-task-planning-and-validation` |
