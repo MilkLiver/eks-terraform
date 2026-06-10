@@ -29,7 +29,7 @@ Smoke fixture values live with the smoke tests under
 `tests/smoke/pod-identity-fixtures/tfvars/`.
 
 Copy the relevant `.tfvars.example` file to `.tfvars` for local use. Real
-`*.tfvars` files are ignored by git, including smoke fixture tfvars that may
+`*.tfvars` files are ignored by Git, including smoke fixture tfvars that may
 contain account-specific role ARNs.
 
 Set `project`, optional `project_id`, `environment`, and `tags` in these files
@@ -146,5 +146,5 @@ Local state is the default. For team work, bootstrap S3 state with:
 ```
 
 Then configure the desired stack backend using the stack's `backend.s3.tf.example`
-and `backend.hcl.example`. Use S3 native lock files with `use_lockfile = true`;
+and `backend.hcl.example`. Use S3 native lockfiles with `use_lockfile = true`;
 do not use DynamoDB locking.

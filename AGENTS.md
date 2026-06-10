@@ -34,7 +34,7 @@ When guidance conflicts, use this precedence order:
 6. General industry practice.
 
 If a best practice is ambiguous, stale, or conflicts with the actual codebase,
-state the tradeoff clearly before changing code.
+state the trade-off clearly before changing code.
 
 ## Skill Routing
 
@@ -42,7 +42,7 @@ Before starting work, inspect the task and apply all matching repo-local skills
 when available:
 
 | Task type | Required skills |
-|---|---|
+| --- | --- |
 | All tasks | `agent-mandatory-guardrails` |
 | Codex configuration, workflow, prompting, AGENTS.md, or skills | `codex-agent-best-practices`, `codex-task-planning-and-validation` |
 | Complex, ambiguous, multi-step, migration, debugging, or PR review work | `codex-task-planning-and-validation` plus all domain-specific skills |

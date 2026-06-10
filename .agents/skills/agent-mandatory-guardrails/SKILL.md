@@ -46,7 +46,7 @@ Before requesting or using elevated access:
 
 Do not commit, amend, tag, push, force-push, create a branch, create/update a
 pull request, merge, release, or change branch protection unless that exact
-Git/GitHub action was asked about and approved.
+Git/GitHub Action was asked about and approved.
 
 When approval is granted, stage only the intended files. Do not include
 unrelated worktree changes.
@@ -62,7 +62,7 @@ access, credentials, cloud APIs, GitHub APIs, keyrings, or user directories.
 
 ## Destructive Actions
 
-Do not run destructive commands, delete files, remove resources, reset git
+Do not run destructive commands, delete files, remove resources, reset Git
 history, clean generated state, or destroy infrastructure unless the user
 explicitly approves the exact destructive action and scope.
 
