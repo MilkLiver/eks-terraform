@@ -15,11 +15,21 @@ Environment-specific values live under `environments/<env>/`:
 - `addons.tfvars.example`
 - `state-backend.tfvars.example`
 
+The repository includes examples for:
+
+- `environments/dev`
+- `environments/uat`
+- `environments/prod`
+
+Do not duplicate Terraform root modules per environment. Use the same
+`stacks/core`, `stacks/addons`, and `stacks/state-backend` code for every
+environment, and change behavior only through the environment variable files.
+
 Smoke fixture values live with the smoke tests under
 `tests/smoke/pod-identity-fixtures/tfvars/`.
 
 Copy the relevant `.tfvars.example` file to `.tfvars` for local use. Real
-`*.tfvars` files are ignored by git, including smoke fixture tfvars that may
+`*.tfvars` files are ignored by Git, including smoke fixture tfvars that may
 contain account-specific role ARNs.
 
 Set `project`, optional `project_id`, `environment`, and `tags` in these files
@@ -40,6 +50,11 @@ Linux:
 ```bash
 ./scripts/platform/apply.sh --environment dev --profile <aws-profile>
 ```
+
+Use `-Environment uat` or `-Environment prod` after copying and reviewing that
+environment's `.tfvars.example` files. Production values should be reviewed
+before every apply, especially node scaling, NAT strategy, budget, access
+entries, and log retention.
 
 The wrapper performs:
 
@@ -131,5 +146,5 @@ Local state is the default. For team work, bootstrap S3 state with:
 ```
 
 Then configure the desired stack backend using the stack's `backend.s3.tf.example`
-and `backend.hcl.example`. Use S3 native lock files with `use_lockfile = true`;
+and `backend.hcl.example`. Use S3 native lockfiles with `use_lockfile = true`;
 do not use DynamoDB locking.
