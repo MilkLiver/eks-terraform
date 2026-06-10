@@ -8,6 +8,40 @@ description: Mandatory guardrails for every AI agent task in this repository. Ap
 This skill is mandatory for every AI agent task in this repository. Apply it
 before task-specific skills.
 
+## Persistent Agent Roles
+
+Use only the latest repository persistent agent-role model for multi-agent
+work. Do not revive earlier 9-sub-agent drafts or create a separate Git/PR
+sub-agent. The main Codex agent remains the requirement coordinator,
+orchestrator, final integrator, validator, and Git/PR controller. Delegate work
+to these six specialized persistent roles when the task fits their ownership:
+
+- `Platform Architecture & Terraform Agent`: architecture decisions and
+  Terraform changes under `stacks/`, `modules/`, `environments/`, and
+  `infracost.yml`.
+- `Test & Validation Agent`: smoke tests, validation scripts, manifests, and
+  test evidence under `tests/` and related smoke-test helpers.
+- `Operations Automation Agent`: shared operational wrappers under `scripts/`,
+  including plan, apply, destroy, and cleanup automation.
+- `Documentation & SOP Agent`: user-facing docs under `docs/`, deployment SOPs,
+  validation flow, cleanup guidance, and state-backend documentation.
+- `Security & CI Policy Agent`: IAM, security groups, state security, secrets,
+  GitHub Actions permissions, and Checkov/Gitleaks/Syft/Infracost policy
+  behavior.
+- `Code Review & Skill Governance Agent`: final code review, duplicated
+  configuration checks, module boundaries, `AGENTS.md`, and `.agents/skills/`.
+
+Do not give overlapping write ownership to multiple agents in the same task.
+The coordinator integrates results, runs final validation, and performs
+approval-gated Git/GitHub actions only after explicit user approval.
+
+When a task falls under a persistent role's ownership, delegate that work or at
+least a review pass to the responsible agent. The coordinator may make small
+integration edits, but must not bypass the role model for substantive
+Terraform, script, documentation, security, CI, test, or skill-governance work.
+If delegation is blocked by tooling or thread limits, state that clearly and
+record which responsible role should review the change next.
+
 ## Approval Scope
 
 Approvals are action-scoped, not workflow-scoped. Only execute the exact
@@ -56,6 +90,16 @@ Git/GitHub Action was asked about and approved.
 When approval is granted, stage only the intended files. Do not include
 unrelated worktree changes.
 
+For pull requests whose source branch matches `codex/*`, when the PR has been
+merged and no further adjustments are expected, ask the user whether to delete
+the merged source branch. Branch deletion must be explicitly approved as its own
+action and scope before execution.
+
+Never apply this cleanup rule to protected or long-lived branches, including
+`develop` and `main`, even if they appear as a PR source branch. Do not delete
+local or remote branches automatically, and do not treat approval to merge,
+commit, push, update a PR, or close a PR as approval to delete a branch.
+
 ## External Systems
 
 Do not mutate AWS, Kubernetes, GitHub settings, repository secrets,
@@ -80,6 +124,17 @@ network restrictions, lifecycle protections, backup settings, or cleanup
 controls without first explaining the impact and receiving explicit approval.
 
 Prefer fixing the underlying issue over weakening a check or safeguard.
+
+After every code, infrastructure, workflow, documentation, or skill change,
+report whether validation was performed. Syntax, formatting, static analysis,
+and non-mutating local validation may be run directly when they stay inside the
+repository and do not deploy or mutate external systems.
+
+Ask for explicit user approval before running scripts, smoke tests, deployment
+commands, Terraform `apply` or `destroy`, AWS CLI mutations, Kubernetes
+mutations, or any validation that provisions, changes, or deletes resources.
+Never imply a change is validated unless the validation command actually ran
+and completed successfully.
 
 ## Sensitive Data
 

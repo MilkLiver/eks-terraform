@@ -38,6 +38,7 @@ These steps create AWS resources and must wait for explicit approval.
 1. Copy the example variables:
 
 ```bash
+cp environments/dev/common.tfvars.example environments/dev/common.tfvars
 cp environments/dev/state-backend.tfvars.example environments/dev/state-backend.tfvars
 ```
 

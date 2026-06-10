@@ -8,9 +8,10 @@ The design follows the AWS EKS best-practice guidance for private endpoint acces
 
 ```text
 stacks/core               # AWS-only resources: VPC, endpoints, EKS, node groups, EFS, EKS/CloudWatch add-ons
-stacks/addons             # Kubernetes/Helm resources: ingress controller, StorageClass
+stacks/addons             # Kubernetes/Helm resources plus addon IAM, ingress controller, StorageClass
 stacks/state-backend      # Optional S3/KMS remote state bootstrap using S3 native lockfiles
-environments/dev/*.tfvars.example # Dev environment input values only; copy to ignored .tfvars for local use
+environments/<env>/common.tfvars.example # Shared env values: region, project, environment, common tags
+environments/<env>/*.tfvars.example # Stack input values only; copy to ignored .tfvars for local use
 scripts/terraform         # Shared Terraform runners, separated from environment config
 scripts/platform          # One-command platform apply/destroy orchestration
 scripts/aws               # Shared AWS helper scripts, including SSM tunnel setup
@@ -57,8 +58,9 @@ When `enable_bastion_cluster_admin_access = true`, the bastion is also prepared 
 
 ## AWS Tags
 
-AWS labels are implemented as AWS resource tags. Tweak them in the environment
-variable files, for example `environments/dev/core.tfvars`.
+AWS labels are implemented as AWS resource tags. Set shared tags in
+`environments/<env>/common.tfvars`; stack-specific values stay in the stack
+tfvars file, such as `environments/dev/core.tfvars`.
 
 Standard tags:
 
@@ -68,15 +70,17 @@ Standard tags:
 - `ManagedBy`: always `terraform`
 - `Purpose`: used by the optional state backend as `terraform-state`
 
-Add more tags with the `tags` map:
+Add more tags with the `tags` map in `common.tfvars`. Do not set reserved keys
+there: `Project`, `ProjectId`, `Environment`, or `ManagedBy`.
 
 ```hcl
 project    = "eks-platform"
-project_id = "EKS-PLATFORM-DEV"
+environment = "dev"
 
 tags = {
   Owner      = "platform-team"
   CostCenter = "engineering"
+  Service    = "eks-platform"
 }
 ```
 
@@ -88,7 +92,8 @@ cluster primary security group is explicitly tagged by Terraform.
 ## Recommended Apply
 
 1. Configure AWS credentials and choose a region.
-2. Copy environment examples to local ignored input files, for example `environments/dev/core.tfvars.example` to `environments/dev/core.tfvars`.
+2. Copy `environments/<env>/common.tfvars.example` and the relevant stack example
+   files to local ignored `.tfvars` files.
 3. Set at least one trusted cluster admin path in `environments/dev/core.tfvars`. This is required because bootstrap cluster creator admin is disabled.
 4. Run the platform wrapper. It applies `core`, opens an SSM tunnel through the private bastion, generates ignored addons input values from core outputs, then applies `addons`.
 

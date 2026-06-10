@@ -5,6 +5,7 @@ environment="dev"
 profile=""
 region="ap-northeast-1"
 local_port="9443"
+confirm_production="false"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -12,8 +13,9 @@ while [[ $# -gt 0 ]]; do
     --profile) profile="${2:-}"; shift 2 ;;
     --region) region="${2:-}"; shift 2 ;;
     --local-port) local_port="${2:-}"; shift 2 ;;
+    --confirm-production) confirm_production="true"; shift ;;
     -h|--help)
-      echo "Usage: scripts/platform/destroy.sh [--environment dev] [--profile PROFILE] [--region REGION]"
+      echo "Usage: scripts/platform/destroy.sh [--environment dev|uat|prod] [--profile PROFILE] [--region REGION] [--confirm-production]"
       exit 0
       ;;
     *) echo "Unknown argument: $1" >&2; exit 2 ;;
@@ -23,6 +25,20 @@ done
 export AWS_REGION="$region"
 if [[ -n "$profile" ]]; then
   export AWS_PROFILE="$profile"
+fi
+
+case "$environment" in
+  dev|uat|prod)
+    ;;
+  *)
+    echo "Unknown environment: $environment" >&2
+    exit 2
+    ;;
+esac
+
+if [[ "$environment" == "prod" && "$confirm_production" != "true" ]]; then
+  echo "Production destroy requires --confirm-production." >&2
+  exit 2
 fi
 
 optional_core_output() {
@@ -48,10 +64,6 @@ write_addons_tfvars() {
   generated_tfvars="environments/$environment/addons.generated.tfvars"
   mkdir -p "$(dirname "$generated_tfvars")"
   cat > "$generated_tfvars" <<EOF
-aws_region  = "$region"
-project     = "$project"
-environment = "$environment"
-
 cluster_name              = "$cluster_name"
 vpc_id                    = "$vpc_id"
 cluster_oidc_provider_arn = "$oidc_arn"
@@ -65,7 +77,7 @@ EOF
   if [[ -n "$project_id" && "$project_id" != "None" && "$project_id" != "null" ]]; then
     temp_tfvars="$(mktemp)"
     awk -v project_id="$project_id" '
-      /^environment = / && !done {
+      NR == 1 && !done {
         print "project_id  = \"" project_id "\""
         done = 1
       }
@@ -114,14 +126,22 @@ if terraform -chdir=stacks/core output cluster_endpoint >/dev/null 2>&1; then
 fi
 
 if [[ -n "$addons_var_file" ]]; then
-  ./scripts/terraform/run.sh --environment "$environment" --stack addons --action destroy --auto-approve --var-file "$addons_var_file"
+  addons_destroy_args=(--environment "$environment" --stack addons --action destroy --auto-approve --var-file "$addons_var_file")
 else
-  ./scripts/terraform/run.sh --environment "$environment" --stack addons --action destroy --auto-approve
+  addons_destroy_args=(--environment "$environment" --stack addons --action destroy --auto-approve)
 fi
+if [[ "$confirm_production" == "true" ]]; then
+  addons_destroy_args+=(--confirm-production)
+fi
+./scripts/terraform/run.sh "${addons_destroy_args[@]}"
 
 if [[ -n "$tunnel_pid" ]]; then
   kill "$tunnel_pid" 2>/dev/null || true
   tunnel_pid=""
 fi
 
-./scripts/terraform/run.sh --environment "$environment" --stack core --action destroy --auto-approve
+core_destroy_args=(--environment "$environment" --stack core --action destroy --auto-approve)
+if [[ "$confirm_production" == "true" ]]; then
+  core_destroy_args+=(--confirm-production)
+fi
+./scripts/terraform/run.sh "${core_destroy_args[@]}"

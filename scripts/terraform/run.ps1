@@ -1,6 +1,6 @@
 param(
   [Parameter(Mandatory = $true)]
-  [ValidateSet("dev", "state-backend")]
+  [ValidateSet("dev", "uat", "prod")]
   [string]$Environment,
 
   [Parameter(Mandatory = $true)]
@@ -12,8 +12,9 @@ param(
   [string]$Action,
 
   [string]$PlanFile = "tfplan",
-  [string]$VarFile,
+  [string[]]$VarFile = @(),
   [switch]$AutoApprove,
+  [switch]$ConfirmProduction,
   [switch]$BackendFalse,
   [string[]]$ExtraArgs = @()
 )
@@ -55,14 +56,43 @@ if (-not (Test-Path $stackPath -PathType Container)) {
   throw "Terraform stack path not found: $stackPath"
 }
 
-$defaultVarFile = Join-Path (Join-Path ".." (Join-Path ".." "environments")) (Join-Path $Environment "$Stack.tfvars")
-$defaultExampleVarFile = "$defaultVarFile.example"
-$effectiveVarFile = $VarFile
-if (-not $effectiveVarFile) {
-  if (Test-Path (Join-Path $stackPath $defaultVarFile)) {
-    $effectiveVarFile = $defaultVarFile
-  } elseif (Test-Path (Join-Path $stackPath $defaultExampleVarFile)) {
-    $effectiveVarFile = $defaultExampleVarFile
+if ($Environment -eq "prod" -and $Action -in @("apply", "destroy")) {
+  if (-not $ConfirmProduction) {
+    throw "Production $Action requires -ConfirmProduction."
+  }
+}
+
+if ($ExtraArgs | Where-Object { $_ -eq "-auto-approve" -or $_ -like "-auto-approve=*" }) {
+  throw "Pass auto approval through -AutoApprove so production safeguards can be enforced."
+}
+
+$environmentRoot = Join-Path (Join-Path ".." (Join-Path ".." "environments")) $Environment
+$defaultCommonVarFile = Join-Path $environmentRoot "common.tfvars"
+$defaultCommonExampleVarFile = "$defaultCommonVarFile.example"
+$defaultStackVarFile = Join-Path $environmentRoot "$Stack.tfvars"
+$defaultStackExampleVarFile = "$defaultStackVarFile.example"
+
+$effectiveVarFiles = @()
+
+if (Test-Path (Join-Path $stackPath $defaultCommonVarFile)) {
+  $effectiveVarFiles += $defaultCommonVarFile
+} elseif (Test-Path (Join-Path $stackPath $defaultCommonExampleVarFile)) {
+  $effectiveVarFiles += $defaultCommonExampleVarFile
+}
+
+if ($VarFile.Count -gt 0) {
+  $effectiveVarFiles += $VarFile
+} else {
+  if (Test-Path (Join-Path $stackPath $defaultStackVarFile)) {
+    $effectiveVarFiles += $defaultStackVarFile
+  } elseif (Test-Path (Join-Path $stackPath $defaultStackExampleVarFile)) {
+    $effectiveVarFiles += $defaultStackExampleVarFile
+  }
+}
+
+function Add-VarFileArgs {
+  foreach ($file in $effectiveVarFiles) {
+    $script:terraformArgs += "-var-file=$file"
   }
 }
 
@@ -80,9 +110,7 @@ switch ($Action) {
   }
   "plan" {
     $terraformArgs += @("plan", "-out=$PlanFile")
-    if ($effectiveVarFile) {
-      $terraformArgs += "-var-file=$effectiveVarFile"
-    }
+    Add-VarFileArgs
   }
   "apply" {
     $terraformArgs += "apply"
@@ -96,9 +124,7 @@ switch ($Action) {
     if ($AutoApprove) {
       $terraformArgs += "-auto-approve"
     }
-    if ($effectiveVarFile) {
-      $terraformArgs += "-var-file=$effectiveVarFile"
-    }
+    Add-VarFileArgs
   }
   "output" {
     $terraformArgs += @("output", "-json")

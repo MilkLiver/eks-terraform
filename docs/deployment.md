@@ -11,6 +11,7 @@ Terraform code is defined once under `stacks/`:
 
 Environment-specific values live under `environments/<env>/`:
 
+- `common.tfvars.example`
 - `core.tfvars.example`
 - `addons.tfvars.example`
 - `state-backend.tfvars.example`
@@ -28,14 +29,15 @@ environment, and change behavior only through the environment variable files.
 Smoke fixture values live with the smoke tests under
 `tests/smoke/pod-identity-fixtures/tfvars/`.
 
-Copy the relevant `.tfvars.example` file to `.tfvars` for local use. Real
-`*.tfvars` files are ignored by Git, including smoke fixture tfvars that may
-contain account-specific role ARNs.
+Copy `common.tfvars.example` and the relevant stack `.tfvars.example` file to
+`.tfvars` for local use. Real `*.tfvars` files are ignored by Git, including
+smoke fixture tfvars that may contain account-specific role ARNs.
 
-Set `project`, optional `project_id`, `environment`, and `tags` in these files
-to control AWS resource tags for ownership, chargeback, and inventory. The
-platform uses AWS provider `default_tags`, so taggable AWS resources inherit
-these values automatically.
+Set shared values such as `aws_region`, `project`, `environment`, and common
+business tags in `common.tfvars`. Keep stack-specific values such as
+`project_id`, CIDR ranges, generated addon outputs, and state bucket names in
+the stack tfvars file. The platform uses AWS provider `default_tags`, so
+taggable AWS resources inherit these values automatically.
 
 ## One-Command Apply
 
@@ -52,9 +54,9 @@ Linux:
 ```
 
 Use `-Environment uat` or `-Environment prod` after copying and reviewing that
-environment's `.tfvars.example` files. Production values should be reviewed
-before every apply, especially node scaling, NAT strategy, budget, access
-entries, and log retention.
+environment's `common.tfvars.example` and stack `.tfvars.example` files.
+Production values should be reviewed before every apply, especially node
+scaling, NAT strategy, budget, access entries, and log retention.
 
 The wrapper performs:
 
@@ -111,6 +113,52 @@ For Linux:
 ./scripts/terraform/run.sh --environment dev --stack core --action validate
 ./scripts/terraform/run.sh --environment dev --stack core --action plan --plan-file tfplan
 ./scripts/terraform/run.sh --environment dev --stack core --action apply --plan-file tfplan
+```
+
+The Terraform wrapper automatically loads `environments/<env>/common.tfvars`
+or `common.tfvars.example` before the stack-specific tfvars file. If you pass
+`--var-file`, the wrapper still loads the common file first, then the explicit
+file.
+
+PowerShell accepts multiple explicit var files as an array:
+
+```powershell
+.\scripts\terraform\run.ps1 `
+  -Environment dev `
+  -Stack core `
+  -Action plan `
+  -VarFile @("../../environments/dev/core.tfvars", "../../overrides/local.tfvars")
+```
+
+Linux accepts repeated `--var-file` arguments:
+
+```bash
+./scripts/terraform/run.sh \
+  --environment dev \
+  --stack core \
+  --action plan \
+  --var-file ../../environments/dev/core.tfvars \
+  --var-file ../../overrides/local.tfvars
+```
+
+For `prod`, apply and destroy require an explicit production confirmation flag.
+This applies even when applying a saved plan file because Terraform saved-plan
+apply is non-interactive.
+
+```powershell
+.\scripts\terraform\run.ps1 `
+  -Environment prod `
+  -Stack core `
+  -Action apply `
+  -ConfirmProduction
+```
+
+```bash
+./scripts/terraform/run.sh \
+  --environment prod \
+  --stack core \
+  --action apply \
+  --confirm-production
 ```
 
 ## Private Endpoint Access

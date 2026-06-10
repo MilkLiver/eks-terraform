@@ -7,6 +7,7 @@ region="ap-northeast-1"
 plan_file="tfplan"
 local_port="9443"
 skip_addons="false"
+confirm_production="false"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -16,8 +17,9 @@ while [[ $# -gt 0 ]]; do
     --plan-file) plan_file="${2:-}"; shift 2 ;;
     --local-port) local_port="${2:-}"; shift 2 ;;
     --skip-addons) skip_addons="true"; shift ;;
+    --confirm-production) confirm_production="true"; shift ;;
     -h|--help)
-      echo "Usage: scripts/platform/apply.sh [--environment dev] [--profile PROFILE] [--region REGION] [--skip-addons]"
+      echo "Usage: scripts/platform/apply.sh [--environment dev|uat|prod] [--profile PROFILE] [--region REGION] [--skip-addons] [--confirm-production]"
       exit 0
       ;;
     *) echo "Unknown argument: $1" >&2; exit 2 ;;
@@ -27,6 +29,20 @@ done
 export AWS_REGION="$region"
 if [[ -n "$profile" ]]; then
   export AWS_PROFILE="$profile"
+fi
+
+case "$environment" in
+  dev|uat|prod)
+    ;;
+  *)
+    echo "Unknown environment: $environment" >&2
+    exit 2
+    ;;
+esac
+
+if [[ "$environment" == "prod" && "$confirm_production" != "true" ]]; then
+  echo "Production apply requires --confirm-production." >&2
+  exit 2
 fi
 
 core_output() {
@@ -46,7 +62,11 @@ host_from_url() {
 ./scripts/terraform/run.sh --environment "$environment" --stack core --action init
 ./scripts/terraform/run.sh --environment "$environment" --stack core --action validate
 ./scripts/terraform/run.sh --environment "$environment" --stack core --action plan --plan-file "$plan_file"
-./scripts/terraform/run.sh --environment "$environment" --stack core --action apply --plan-file "$plan_file"
+core_apply_args=(--environment "$environment" --stack core --action apply --plan-file "$plan_file")
+if [[ "$confirm_production" == "true" ]]; then
+  core_apply_args+=(--confirm-production)
+fi
+./scripts/terraform/run.sh "${core_apply_args[@]}"
 
 if [[ "$skip_addons" == "true" ]]; then
   echo "Core apply completed. Addons apply skipped."
@@ -68,10 +88,6 @@ admin_role="$(optional_core_output cluster_admin_role_arn)"
 generated_tfvars="environments/$environment/addons.generated.tfvars"
 mkdir -p "$(dirname "$generated_tfvars")"
 cat > "$generated_tfvars" <<EOF
-aws_region  = "$region"
-project     = "$project"
-environment = "$environment"
-
 cluster_name              = "$cluster_name"
 vpc_id                    = "$vpc_id"
 cluster_oidc_provider_arn = "$oidc_arn"
@@ -85,7 +101,7 @@ EOF
 if [[ -n "$project_id" && "$project_id" != "None" && "$project_id" != "null" ]]; then
   temp_tfvars="$(mktemp)"
   awk -v project_id="$project_id" '
-    /^environment = / && !done {
+    NR == 1 && !done {
       print "project_id  = \"" project_id "\""
       done = 1
     }
@@ -117,4 +133,8 @@ sleep 10
 ./scripts/terraform/run.sh --environment "$environment" --stack addons --action init
 ./scripts/terraform/run.sh --environment "$environment" --stack addons --action validate
 ./scripts/terraform/run.sh --environment "$environment" --stack addons --action plan --plan-file "$plan_file" --var-file "../../$generated_tfvars"
-./scripts/terraform/run.sh --environment "$environment" --stack addons --action apply --plan-file "$plan_file"
+addons_apply_args=(--environment "$environment" --stack addons --action apply --plan-file "$plan_file")
+if [[ "$confirm_production" == "true" ]]; then
+  addons_apply_args+=(--confirm-production)
+fi
+./scripts/terraform/run.sh "${addons_apply_args[@]}"

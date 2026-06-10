@@ -93,15 +93,27 @@ The Infracost workflow uses the Infracost CLI to estimate Terraform resource
 costs from `infracost.yml`. It scans the reusable platform root modules that
 create cost-bearing AWS resources:
 
-- `stacks/core` with `environments/dev/core.tfvars.example`
-- `stacks/state-backend` with `environments/dev/state-backend.tfvars.example`
-- `stacks/core` with `environments/uat/core.tfvars.example`
-- `stacks/state-backend` with `environments/uat/state-backend.tfvars.example`
-- `stacks/core` with `environments/prod/core.tfvars.example`
-- `stacks/state-backend` with `environments/prod/state-backend.tfvars.example`
+- `stacks/core` with `environments/dev/common.tfvars.example` and
+  `environments/dev/core.tfvars.example`
+- `stacks/state-backend` with `environments/dev/common.tfvars.example` and
+  `environments/dev/state-backend.tfvars.example`
+- `stacks/addons` with `environments/dev/common.tfvars.example` and
+  `environments/dev/addons.tfvars.example`
+- `stacks/core` with `environments/uat/common.tfvars.example` and
+  `environments/uat/core.tfvars.example`
+- `stacks/state-backend` with `environments/uat/common.tfvars.example` and
+  `environments/uat/state-backend.tfvars.example`
+- `stacks/addons` with `environments/uat/common.tfvars.example` and
+  `environments/uat/addons.tfvars.example`
+- `stacks/core` with `environments/prod/common.tfvars.example` and
+  `environments/prod/core.tfvars.example`
+- `stacks/state-backend` with `environments/prod/common.tfvars.example` and
+  `environments/prod/state-backend.tfvars.example`
+- `stacks/addons` with `environments/prod/common.tfvars.example` and
+  `environments/prod/addons.tfvars.example`
 
 Terraform remains defined once under `stacks/`; Infracost compares environments
-by swapping only the environment-specific variable files.
+by swapping only the environment-specific common and stack variable files.
 
 The workflow requires the repository secret
 `INFRACOST_CLI_AUTHENTICATION_TOKEN`. It fails with a clear summary if the
@@ -124,11 +136,12 @@ resources, and the policy message so reviewers can see why a check failed
 without downloading the JSON artifact first.
 
 Current environment names are `dev`, `uat`, and `prod`. Keep these values in
-Terraform variable files because they are used for environment-specific naming
-and reusable stack behavior. If an Infracost tagging policy enforces a different
-allowed-value set such as `Dev`, `Stage`, and `Prod`, adjust the Infracost
-Governance policy to accept this repository's `dev`, `uat`, and `prod`
-environment values instead of changing Terraform environment names.
+`environments/<env>/common.tfvars` because they are used for
+environment-specific naming and reusable stack behavior. If an Infracost
+tagging policy enforces a different allowed-value set such as `Dev`, `Stage`,
+and `Prod`, adjust the Infracost Governance policy to accept this repository's
+`dev`, `uat`, and `prod` environment values instead of changing Terraform
+environment names.
 
 The repository examples include the shared `Service` tag because it is useful
 for FinOps allocation and commonly required by Infracost tagging policies.

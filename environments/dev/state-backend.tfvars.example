@@ -1,7 +1,4 @@
-aws_region  = "ap-northeast-1"
-project     = "eks-platform"
 project_id  = "EKS-PLATFORM-STATE"
-environment = "dev"
 
 # Must be globally unique.
 state_bucket_name = "my-company-eks-platform-terraform-state"
@@ -16,9 +13,3 @@ force_destroy_state_bucket = false
 allowed_principal_arns = [
   # "arn:aws:iam::123456789012:role/TerraformAdmin",
 ]
-
-tags = {
-  Owner      = "platform-team"
-  CostCenter = "engineering"
-  Service    = "eks-platform"
-}
