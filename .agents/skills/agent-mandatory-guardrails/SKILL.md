@@ -27,6 +27,11 @@ tool-level approval prompt as standing permission for future actions. Each new
 approval-requiring action needs explicit user approval for that exact action or
 exact repeated command category in the current task.
 
+When an action needs user approval, ask plainly and briefly. State only what
+you want to do, that it needs approval, and ask whether the user agrees. Avoid
+long approval explanations unless the action has unusual risk or the user asks
+for details.
+
 ## Privilege Escalation
 
 Never run a tool or shell command with elevated privileges, escalated sandbox

@@ -20,4 +20,5 @@ allowed_principal_arns = [
 tags = {
   Owner      = "platform-team"
   CostCenter = "engineering"
+  Service    = "eks-platform"
 }

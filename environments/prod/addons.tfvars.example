@@ -12,6 +12,7 @@ efs_file_system_id        = "fs-xxxxxxxx"
 tags = {
   Owner      = "platform-team"
   CostCenter = "engineering"
+  Service    = "eks-platform"
 }
 
 # Optional for local validation against a private-only EKS endpoint through SSM port forwarding.

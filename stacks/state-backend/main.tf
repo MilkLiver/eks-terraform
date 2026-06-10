@@ -127,28 +127,32 @@ resource "aws_s3_bucket_lifecycle_configuration" "state" {
 }
 
 data "aws_iam_policy_document" "state" {
-  count = var.enable_state_backend && length(var.allowed_principal_arns) > 0 ? 1 : 0
+  count = var.enable_state_backend ? 1 : 0
 
-  statement {
-    sid    = "AllowTerraformStateAccess"
-    effect = "Allow"
+  dynamic "statement" {
+    for_each = length(var.allowed_principal_arns) > 0 ? [1] : []
 
-    principals {
-      type        = "AWS"
-      identifiers = var.allowed_principal_arns
+    content {
+      sid    = "AllowTerraformStateAccess"
+      effect = "Allow"
+
+      principals {
+        type        = "AWS"
+        identifiers = var.allowed_principal_arns
+      }
+
+      actions = [
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:DeleteObject",
+        "s3:ListBucket"
+      ]
+
+      resources = [
+        aws_s3_bucket.state[0].arn,
+        "${aws_s3_bucket.state[0].arn}/*"
+      ]
     }
-
-    actions = [
-      "s3:GetObject",
-      "s3:PutObject",
-      "s3:DeleteObject",
-      "s3:ListBucket"
-    ]
-
-    resources = [
-      aws_s3_bucket.state[0].arn,
-      "${aws_s3_bucket.state[0].arn}/*"
-    ]
   }
 
   statement {
@@ -176,7 +180,7 @@ data "aws_iam_policy_document" "state" {
 }
 
 resource "aws_s3_bucket_policy" "state" {
-  count = var.enable_state_backend && length(var.allowed_principal_arns) > 0 ? 1 : 0
+  count = var.enable_state_backend ? 1 : 0
 
   bucket = aws_s3_bucket.state[0].id
   policy = data.aws_iam_policy_document.state[0].json

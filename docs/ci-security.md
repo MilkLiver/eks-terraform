@@ -117,6 +117,25 @@ generate a fresh CI token from the current Infracost setup flow.
 The Infracost report is uploaded as the `eks-terraform-infracost-report`
 artifact with a 30-day retention period.
 
+The GitHub Actions job summary includes the standard Infracost scan summary and
+also expands failing FinOps and tagging policies into tables. Each table shows
+the affected Infracost project, policy name, failed resource count, sample
+resources, and the policy message so reviewers can see why a check failed
+without downloading the JSON artifact first.
+
+Current environment names are `dev`, `uat`, and `prod`. Keep these values in
+Terraform variable files because they are used for environment-specific naming
+and reusable stack behavior. If an Infracost tagging policy enforces a different
+allowed-value set such as `Dev`, `Stage`, and `Prod`, adjust the Infracost
+Governance policy to accept this repository's `dev`, `uat`, and `prod`
+environment values instead of changing Terraform environment names.
+
+The repository examples include the shared `Service` tag because it is useful
+for FinOps allocation and commonly required by Infracost tagging policies.
+State backend buckets also attach an HTTPS-only bucket policy whenever the
+state backend is enabled, even when no optional allowed-principal list is
+configured.
+
 ## Proposed OPA and Conftest Policies
 
 OPA and Conftest are not enabled yet. If we add them later, the best first

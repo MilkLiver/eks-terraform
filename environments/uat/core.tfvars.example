@@ -9,6 +9,7 @@ kubernetes_version = "1.35"
 tags = {
   Owner      = "platform-team"
   CostCenter = "engineering"
+  Service    = "eks-platform"
 }
 
 # At least two AZs are required. Leave empty to use the first three available AZs in the region.
