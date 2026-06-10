@@ -95,6 +95,13 @@ create cost-bearing AWS resources:
 
 - `stacks/core` with `environments/dev/core.tfvars.example`
 - `stacks/state-backend` with `environments/dev/state-backend.tfvars.example`
+- `stacks/core` with `environments/uat/core.tfvars.example`
+- `stacks/state-backend` with `environments/uat/state-backend.tfvars.example`
+- `stacks/core` with `environments/prod/core.tfvars.example`
+- `stacks/state-backend` with `environments/prod/state-backend.tfvars.example`
+
+Terraform remains defined once under `stacks/`; Infracost compares environments
+by swapping only the environment-specific variable files.
 
 The workflow requires the repository secret
 `INFRACOST_CLI_AUTHENTICATION_TOKEN`. It fails with a clear summary if the

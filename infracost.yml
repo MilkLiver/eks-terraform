@@ -18,3 +18,37 @@ projects:
     dependency_paths:
       - environments/dev/state-backend.tfvars.example
       - "stacks/state-backend/**"
+
+  - path: stacks/core
+    name: uat-core
+    terraform_var_files:
+      - ../../environments/uat/core.tfvars.example
+    dependency_paths:
+      - environments/uat/core.tfvars.example
+      - "modules/**"
+      - "stacks/core/**"
+
+  - path: stacks/state-backend
+    name: uat-state-backend
+    terraform_var_files:
+      - ../../environments/uat/state-backend.tfvars.example
+    dependency_paths:
+      - environments/uat/state-backend.tfvars.example
+      - "stacks/state-backend/**"
+
+  - path: stacks/core
+    name: prod-core
+    terraform_var_files:
+      - ../../environments/prod/core.tfvars.example
+    dependency_paths:
+      - environments/prod/core.tfvars.example
+      - "modules/**"
+      - "stacks/core/**"
+
+  - path: stacks/state-backend
+    name: prod-state-backend
+    terraform_var_files:
+      - ../../environments/prod/state-backend.tfvars.example
+    dependency_paths:
+      - environments/prod/state-backend.tfvars.example
+      - "stacks/state-backend/**"

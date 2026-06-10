@@ -15,6 +15,16 @@ Environment-specific values live under `environments/<env>/`:
 - `addons.tfvars.example`
 - `state-backend.tfvars.example`
 
+The repository includes examples for:
+
+- `environments/dev`
+- `environments/uat`
+- `environments/prod`
+
+Do not duplicate Terraform root modules per environment. Use the same
+`stacks/core`, `stacks/addons`, and `stacks/state-backend` code for every
+environment, and change behavior only through the environment variable files.
+
 Smoke fixture values live with the smoke tests under
 `tests/smoke/pod-identity-fixtures/tfvars/`.
 
@@ -40,6 +50,11 @@ Linux:
 ```bash
 ./scripts/platform/apply.sh --environment dev --profile <aws-profile>
 ```
+
+Use `-Environment uat` or `-Environment prod` after copying and reviewing that
+environment's `.tfvars.example` files. Production values should be reviewed
+before every apply, especially node scaling, NAT strategy, budget, access
+entries, and log retention.
 
 The wrapper performs:
 
