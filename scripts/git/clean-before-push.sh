@@ -15,12 +15,11 @@ assert_repo_path() {
 
 	full_path="$(realpath -m -- "$target")"
 	case "$full_path" in
-		"$repo_root" | "$repo_root"/*)
-			;;
-		*)
-			printf 'Refusing to remove path outside repository: %s\n' "$full_path" >&2
-			exit 1
-			;;
+	"$repo_root" | "$repo_root"/*) ;;
+	*)
+		printf 'Refusing to remove path outside repository: %s\n' "$full_path" >&2
+		exit 1
+		;;
 	esac
 
 	if [[ "$full_path" == "$repo_root" ]]; then
@@ -71,24 +70,24 @@ remove_repo_pattern() {
 }
 
 literal_paths=(
-  ".tmp"
-  "reports"
-  "stacks/core/.terraform"
-  "stacks/addons/.terraform"
-  "stacks/state-backend/.terraform"
-  "tests/smoke/pod-identity-fixtures/terraform/.terraform"
-  "tests/smoke/precreated-alb-targetgroup-binding/terraform/.terraform"
+	".tmp"
+	"reports"
+	"stacks/core/.terraform"
+	"stacks/addons/.terraform"
+	"stacks/state-backend/.terraform"
+	"tests/smoke/pod-identity-fixtures/terraform/.terraform"
+	"tests/smoke/precreated-alb-targetgroup-binding/terraform/.terraform"
 )
 
 patterns=(
-  "environments/*/*.tfvars"
-  "stacks/*/tfplan"
-  "stacks/*/terraform.tfstate"
-  "stacks/*/terraform.tfstate.backup"
-  "tests/smoke/*/tfvars/*.tfvars"
-  "tests/smoke/*/terraform/tfplan"
-  "tests/smoke/*/terraform/terraform.tfstate"
-  "tests/smoke/*/terraform/terraform.tfstate.backup"
+	"environments/*/*.tfvars"
+	"stacks/*/tfplan"
+	"stacks/*/terraform.tfstate"
+	"stacks/*/terraform.tfstate.backup"
+	"tests/smoke/*/tfvars/*.tfvars"
+	"tests/smoke/*/terraform/tfplan"
+	"tests/smoke/*/terraform/terraform.tfstate"
+	"tests/smoke/*/terraform/terraform.tfstate.backup"
 )
 
 for path in "${literal_paths[@]}"; do

@@ -1,6 +1,5 @@
-param(
-  [switch]$WhatIf
-)
+[CmdletBinding(SupportsShouldProcess)]
+param()
 
 $ErrorActionPreference = "Stop"
 
@@ -27,7 +26,7 @@ function Remove-RepoItem {
   }
 
   $displayPath = Resolve-Path -LiteralPath $fullPath -Relative
-  if ($WhatIf) {
+  if ($WhatIfPreference) {
     Write-Output "Would remove $displayPath"
   } elseif ($PSCmdlet.ShouldProcess($displayPath, "Remove local generated artifact")) {
     Remove-Item -LiteralPath $fullPath -Recurse -Force
@@ -47,7 +46,7 @@ function Remove-RepoPattern {
 
     $fullPath = Assert-RepoPath -Path $_.FullName
     $displayPath = Resolve-Path -LiteralPath $fullPath -Relative
-    if ($WhatIf) {
+    if ($WhatIfPreference) {
       Write-Output "Would remove $displayPath"
     } elseif ($PSCmdlet.ShouldProcess($displayPath, "Remove local generated artifact")) {
       Remove-Item -LiteralPath $fullPath -Recurse -Force
