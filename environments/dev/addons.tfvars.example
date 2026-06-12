@@ -1,18 +1,10 @@
-aws_region  = "ap-northeast-1"
-project     = "eks-platform"
 project_id  = "EKS-PLATFORM-DEV"
-environment = "dev"
 
 cluster_name              = "eks-platform-dev"
 vpc_id                    = "vpc-xxxxxxxx"
 cluster_oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/oidc.eks.ap-northeast-1.amazonaws.com/id/EXAMPLE"
 cluster_oidc_provider_url = "https://oidc.eks.ap-northeast-1.amazonaws.com/id/EXAMPLE"
 efs_file_system_id        = "fs-xxxxxxxx"
-
-tags = {
-  Owner      = "platform-team"
-  CostCenter = "engineering"
-}
 
 # Optional for local validation against a private-only EKS endpoint through SSM port forwarding.
 # kubernetes_api_endpoint_override = "https://127.0.0.1:9443"

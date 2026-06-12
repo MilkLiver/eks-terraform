@@ -28,6 +28,9 @@ resource "aws_iam_role" "this" {
 }
 
 data "aws_iam_policy_document" "controller" {
+  #checkov:skip=CKV_AWS_111: AWS Load Balancer Controller needs wildcard-scoped write actions; mutating statements are constrained with AWS service, request tag, or resource tag conditions where supported.
+  #checkov:skip=CKV_AWS_356: AWS Load Balancer Controller policy follows AWS controller requirements; restrictable resources are narrowed and tag conditions are used for cluster-owned resources.
+
   statement {
     effect = "Allow"
     actions = [

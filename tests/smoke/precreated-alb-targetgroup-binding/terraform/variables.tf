@@ -38,6 +38,17 @@ variable "allowed_source_cidrs" {
   default     = ["0.0.0.0/0"]
 }
 
+variable "alb_target_cidrs" {
+  description = "CIDR blocks the smoke-test ALB can reach for Kubernetes pod IP targets."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for cidr in var.alb_target_cidrs : cidr != "0.0.0.0/0"])
+    error_message = "alb_target_cidrs must not include 0.0.0.0/0."
+  }
+}
+
 variable "internal" {
   description = "Whether the pre-created ALB is internal."
   type        = bool

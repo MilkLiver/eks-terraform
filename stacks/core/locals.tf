@@ -2,6 +2,7 @@ locals {
   name = "${var.project}-${var.environment}"
 
   tags = merge(
+    var.tags,
     {
       Project     = var.project
       Environment = var.environment
@@ -9,7 +10,6 @@ locals {
     },
     var.project_id == null ? {} : {
       ProjectId = var.project_id
-    },
-    var.tags
+    }
   )
 }

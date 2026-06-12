@@ -94,14 +94,36 @@ mkdir -p /root/.kube
 cp /etc/eks-platform/kubeconfig /root/.kube/config
 chmod 0600 /root/.kube/config
 
-if id ec2-user >/dev/null 2>&1; then
-  mkdir -p /home/ec2-user/.kube
-  cp /etc/eks-platform/kubeconfig /home/ec2-user/.kube/config
-  chown -R ec2-user:ec2-user /home/ec2-user/.kube
-  chmod 0600 /home/ec2-user/.kube/config
+install_user_kubeconfig() {
+  local user_name="$1"
+  local home_dir
+
+  if ! id "$user_name" >/dev/null 2>&1; then
+    return 0
+  fi
+
+  home_dir="$(getent passwd "$user_name" | cut -d: -f6)"
+  if [ -z "$home_dir" ] || [ ! -d "$home_dir" ]; then
+    return 0
+  fi
+
+  mkdir -p "$home_dir/.kube"
+  cp /etc/eks-platform/kubeconfig "$home_dir/.kube/config"
+  chown -R "$user_name:$user_name" "$home_dir/.kube"
+  chmod 0600 "$home_dir/.kube/config"
+}
+
+# Session Manager normally creates ssm-user lazily. Create it during bootstrap
+# so direct SSM shell sessions inherit the bastion's intended EKS operator path
+# without requiring a manual kubeconfig copy after first login.
+if ! id ssm-user >/dev/null 2>&1; then
+  useradd --create-home --shell /bin/bash ssm-user
 fi
 
-echo "Default kubeconfig installed for root and ec2-user"
+install_user_kubeconfig ec2-user
+install_user_kubeconfig ssm-user
+
+echo "Default kubeconfig installed for root, ec2-user, and ssm-user when present"
 SCRIPT
 chmod 0755 /usr/local/bin/eks-platform-kubeconfig
 

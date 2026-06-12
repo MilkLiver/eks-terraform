@@ -1,0 +1,73 @@
+project_id  = "EKS-PLATFORM-PROD"
+vpc_cidr    = "10.60.0.0/16"
+kubernetes_version = "1.35"
+
+# At least two AZs are required. Leave empty to use the first three available AZs in the region.
+availability_zones = []
+
+# Optional explicit CIDRs for reuse across accounts/environments.
+public_subnet_cidrs  = []
+private_subnet_cidrs = []
+
+# Production egress should remain highly available.
+nat_gateway_strategy = "one_per_az"
+
+# Recommended. Create a dedicated role for kubectl, Helm, and Kubernetes-provider Terraform access.
+# EKS access entries cannot grant access to IAM groups directly. If you use AWS IAM Identity Center,
+# put users in an Identity Center group/permission set that can assume this trusted principal role.
+create_cluster_admin_role = true
+cluster_admin_role_name   = null
+cluster_admin_role_trusted_principal_arns = [
+  "arn:aws:iam::123456789012:role/aws-reserved/sso.amazonaws.com/ap-northeast-1/AWSReservedSSO_AdministratorAccess_EXAMPLE",
+]
+
+# Optional. Add existing IAM roles/users that should directly administer the cluster.
+cluster_admin_principal_arns = []
+
+# Optional read-only EKS access entries.
+cluster_viewer_principal_arns = [
+  # "arn:aws:iam::123456789012:role/EksViewer",
+]
+
+# Prefer personal or SSO-assumed admin roles for production.
+enable_bastion_cluster_admin_access = false
+bastion_kubectl_version             = "1.35.2"
+
+infra_node_scaling = {
+  min_size     = 2
+  desired_size = 2
+  max_size     = 4
+}
+
+worker_node_scaling = {
+  min_size     = 2
+  desired_size = 3
+  max_size     = 10
+}
+
+infra_capacity_type  = "ON_DEMAND"
+worker_capacity_type = "ON_DEMAND"
+
+# Optional. Leave null to use "<project>-<environment>-node".
+node_security_group_name = null
+
+cluster_log_retention_in_days = 365
+
+# FinOps: EFS lifecycle and backup controls.
+efs_throughput_mode  = "elastic"
+efs_transition_to_ia = "AFTER_30_DAYS"
+enable_efs_backup    = true
+
+enable_monthly_budget     = true
+monthly_budget_limit_usd  = 1200
+budget_notification_email = ""
+
+# CloudWatch Container Insights dashboard and metric alarms.
+enable_cloudwatch_dashboard = true
+enable_metric_alarms        = true
+cloudwatch_alarm_actions    = []
+cloudwatch_ok_actions       = []
+
+node_cpu_utilization_alarm_threshold    = 80
+node_memory_utilization_alarm_threshold = 80
+minimum_cluster_node_count              = 4

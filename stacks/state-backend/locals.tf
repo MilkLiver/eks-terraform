@@ -1,5 +1,6 @@
 locals {
   tags = merge(
+    var.tags,
     {
       Project   = var.project
       ManagedBy = "terraform"
@@ -10,7 +11,6 @@ locals {
     },
     var.project_id == null ? {} : {
       ProjectId = var.project_id
-    },
-    var.tags
+    }
   )
 }

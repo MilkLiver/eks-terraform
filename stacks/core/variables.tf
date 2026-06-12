@@ -64,6 +64,24 @@ variable "enable_vpc_endpoints" {
   default     = true
 }
 
+variable "enable_vpc_flow_logs" {
+  description = "Whether to enable VPC Flow Logs to CloudWatch Logs."
+  type        = bool
+  default     = true
+}
+
+variable "vpc_flow_log_retention_in_days" {
+  description = "CloudWatch retention in days for VPC Flow Logs."
+  type        = number
+  default     = 365
+}
+
+variable "vpc_flow_logs_kms_key_deletion_window_in_days" {
+  description = "KMS key deletion window in days for the VPC Flow Logs customer managed key."
+  type        = number
+  default     = 30
+}
+
 variable "kubernetes_version" {
   description = "EKS Kubernetes version."
   type        = string
@@ -211,7 +229,7 @@ variable "cluster_enabled_log_types" {
 variable "cluster_log_retention_in_days" {
   description = "CloudWatch retention for EKS control plane logs."
   type        = number
-  default     = 90
+  default     = 365
 }
 
 variable "infra_root_volume_size" {
@@ -311,7 +329,15 @@ variable "minimum_cluster_node_count" {
 }
 
 variable "tags" {
-  description = "Additional tags."
+  description = "Additional AWS tags. Reserved keys are managed by the stack and must not be set here: Project, ProjectId, Environment, ManagedBy."
   type        = map(string)
   default     = {}
+
+  validation {
+    condition = length(setintersection(
+      keys(var.tags),
+      ["Project", "ProjectId", "Environment", "ManagedBy"]
+    )) == 0
+    error_message = "tags must not include reserved keys: Project, ProjectId, Environment, ManagedBy."
+  }
 }

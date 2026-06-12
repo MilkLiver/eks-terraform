@@ -39,6 +39,12 @@ variable "force_destroy_state_bucket" {
   default     = false
 }
 
+variable "noncurrent_state_version_retention_days" {
+  description = "Number of days to retain noncurrent Terraform state object versions."
+  type        = number
+  default     = 365
+}
+
 variable "allowed_principal_arns" {
   description = "Optional IAM principal ARNs allowed to read/write state. Empty means no restrictive bucket policy is created."
   type        = list(string)
@@ -46,7 +52,15 @@ variable "allowed_principal_arns" {
 }
 
 variable "tags" {
-  description = "Additional tags."
+  description = "Additional AWS tags. Reserved keys are managed by the stack and must not be set here: Project, ProjectId, Environment, ManagedBy."
   type        = map(string)
   default     = {}
+
+  validation {
+    condition = length(setintersection(
+      keys(var.tags),
+      ["Project", "ProjectId", "Environment", "ManagedBy"]
+    )) == 0
+    error_message = "tags must not include reserved keys: Project, ProjectId, Environment, ManagedBy."
+  }
 }

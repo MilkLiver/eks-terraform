@@ -263,8 +263,9 @@ module "orders_api_parameter_access" {
 Deployment commands are intentionally separated from environment directories:
 
 - `stacks/<stack>` stores the single Terraform root module for each stack.
-- `environments/<env>/<stack>.tfvars` stores environment inputs and is ignored by git.
-- `environments/<env>/<stack>.tfvars.example` stores reusable examples.
+- `environments/<env>/<stack>.tfvars` stores environment inputs and is ignored by Git.
+- `environments/<env>/common.tfvars.example` stores shared environment values.
+- `environments/<env>/<stack>.tfvars.example` stores reusable stack examples.
 - `scripts/terraform/run.ps1` and `scripts/terraform/run.sh` provide the common `init`, `validate`, `plan`, `apply`, `destroy`, `output`, and `state-list` entrypoint.
 - `scripts/aws/start-eks-ssm-tunnel.ps1` and `.sh` provide the common private endpoint tunnel helper.
 - `scripts/smoke/run.ps1` and `.sh` provide the common smoke-test entrypoint.
@@ -502,6 +503,6 @@ These commands require explicit approval before execution:
 - AWS CLI commands that create, update, delete, or inspect live deployment state for rollout decisions
 - any operation that can create resources, change resources, delete resources, or incur AWS cost
 environments/dev
-  Environment input files only, such as core.tfvars.example,
-  addons.tfvars.example, and
-  state-backend.tfvars.example. Real .tfvars files are git ignored.
+  Environment input files only, such as common.tfvars.example,
+  core.tfvars.example, addons.tfvars.example, and
+  state-backend.tfvars.example. Real .tfvars files are Git ignored.

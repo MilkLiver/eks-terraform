@@ -2,19 +2,20 @@ param(
   [ValidateSet("dev")]
   [string]$Environment = "dev",
 
-  [string]$Profile,
+  [Alias("Profile")]
+  [string]$AwsProfile,
   [string]$Region = "ap-northeast-1",
   [int]$LocalPort = 9443
 )
 
 $ErrorActionPreference = "Stop"
 
-if ($Profile) {
-  $env:AWS_PROFILE = $Profile
+if ($AwsProfile) {
+  $env:AWS_PROFILE = $AwsProfile
 }
 $env:AWS_REGION = $Region
 
-function Get-CoreOutputs {
+function Get-CoreOutput {
   $json = terraform -chdir=stacks/core output -json | ConvertFrom-Json
   if ($LASTEXITCODE -ne 0) {
     throw "Unable to read core Terraform outputs. Deploy core first."
@@ -22,7 +23,7 @@ function Get-CoreOutputs {
   return $json
 }
 
-$outputs = Get-CoreOutputs
+$outputs = Get-CoreOutput
 $podIdentityPath = "tests\smoke\pod-identity-fixtures\tfvars\$Environment.tfvars"
 $precreatedAlbPath = "tests\smoke\precreated-alb-targetgroup-binding\tfvars\$Environment.tfvars"
 
@@ -46,6 +47,7 @@ parameter_value = "parameter-store-smoke-value"
 "@ | Set-Content -Path $podIdentityPath -Encoding ascii
 
 $publicSubnets = $outputs.public_subnet_ids.value
+$publicSubnetLines = ($publicSubnets | ForEach-Object { "  ""$_""," }) -join "`n"
 @"
 aws_region  = "$Region"
 project     = "$($outputs.project.value)"
@@ -54,12 +56,11 @@ environment = "$($outputs.environment.value)"
 
 vpc_id = "$($outputs.vpc_id.value)"
 public_subnet_ids = [
-  "$($publicSubnets[0])",
-  "$($publicSubnets[1])",
-  "$($publicSubnets[2])",
+$publicSubnetLines
 ]
 
 allowed_source_cidrs = ["0.0.0.0/0"]
+alb_target_cidrs     = ["$($outputs.vpc_cidr_block.value)"]
 internal             = false
 
 tags = {
@@ -68,6 +69,6 @@ tags = {
 }
 "@ | Set-Content -Path $precreatedAlbPath -Encoding ascii
 
-Write-Host "Generated ignored smoke test data:"
-Write-Host "  $podIdentityPath"
-Write-Host "  $precreatedAlbPath"
+Write-Output "Generated ignored smoke test data:"
+Write-Output "  $podIdentityPath"
+Write-Output "  $precreatedAlbPath"

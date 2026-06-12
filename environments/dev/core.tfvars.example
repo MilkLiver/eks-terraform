@@ -1,15 +1,6 @@
-aws_region  = "ap-northeast-1"
-project     = "eks-platform"
 project_id  = "EKS-PLATFORM-DEV"
-environment = "dev"
 vpc_cidr    = "10.40.0.0/16"
 kubernetes_version = "1.35"
-
-# Additional AWS tags applied to taggable resources. These can override standard tags if needed.
-tags = {
-  Owner      = "platform-team"
-  CostCenter = "engineering"
-}
 
 # At least two AZs are required. Leave empty to use the first three available AZs in the region.
 availability_zones = []
@@ -19,7 +10,7 @@ public_subnet_cidrs  = []
 private_subnet_cidrs = []
 
 # FinOps: use "single" for lower-cost non-prod NAT, "one_per_az" for HA production egress.
-nat_gateway_strategy = "one_per_az"
+nat_gateway_strategy = "single"
 
 # Recommended. Create a dedicated role for kubectl, Helm, and Kubernetes-provider Terraform access.
 # EKS access entries cannot grant access to IAM groups directly. If you use AWS IAM Identity Center,
@@ -62,14 +53,14 @@ worker_capacity_type = "ON_DEMAND"
 # Optional. Leave null to use "<project>-<environment>-node".
 node_security_group_name = null
 
-cluster_log_retention_in_days = 90
+cluster_log_retention_in_days = 30
 
 # FinOps: EFS lifecycle and backup controls.
 efs_throughput_mode  = "elastic"
 efs_transition_to_ia = "AFTER_30_DAYS"
 enable_efs_backup    = true
 
-enable_monthly_budget     = false
+enable_monthly_budget     = true
 monthly_budget_limit_usd  = 300
 budget_notification_email = ""
 

@@ -1,0 +1,102 @@
+---
+version: 0.1
+
+projects:
+  - path: stacks/core
+    name: dev-core
+    terraform_var_files:
+      - ../../environments/dev/common.tfvars.example
+      - ../../environments/dev/core.tfvars.example
+    dependency_paths:
+      - environments/dev/common.tfvars.example
+      - environments/dev/core.tfvars.example
+      - "modules/**"
+      - "stacks/core/**"
+
+  - path: stacks/state-backend
+    name: dev-state-backend
+    terraform_var_files:
+      - ../../environments/dev/common.tfvars.example
+      - ../../environments/dev/state-backend.tfvars.example
+    dependency_paths:
+      - environments/dev/common.tfvars.example
+      - environments/dev/state-backend.tfvars.example
+      - "stacks/state-backend/**"
+
+  - path: stacks/addons
+    name: dev-addons
+    terraform_var_files:
+      - ../../environments/dev/common.tfvars.example
+      - ../../environments/dev/addons.tfvars.example
+    dependency_paths:
+      - environments/dev/common.tfvars.example
+      - environments/dev/addons.tfvars.example
+      - "modules/ingress/**"
+      - "modules/kubernetes-storage/**"
+      - "stacks/addons/**"
+
+  - path: stacks/core
+    name: uat-core
+    terraform_var_files:
+      - ../../environments/uat/common.tfvars.example
+      - ../../environments/uat/core.tfvars.example
+    dependency_paths:
+      - environments/uat/common.tfvars.example
+      - environments/uat/core.tfvars.example
+      - "modules/**"
+      - "stacks/core/**"
+
+  - path: stacks/state-backend
+    name: uat-state-backend
+    terraform_var_files:
+      - ../../environments/uat/common.tfvars.example
+      - ../../environments/uat/state-backend.tfvars.example
+    dependency_paths:
+      - environments/uat/common.tfvars.example
+      - environments/uat/state-backend.tfvars.example
+      - "stacks/state-backend/**"
+
+  - path: stacks/addons
+    name: uat-addons
+    terraform_var_files:
+      - ../../environments/uat/common.tfvars.example
+      - ../../environments/uat/addons.tfvars.example
+    dependency_paths:
+      - environments/uat/common.tfvars.example
+      - environments/uat/addons.tfvars.example
+      - "modules/ingress/**"
+      - "modules/kubernetes-storage/**"
+      - "stacks/addons/**"
+
+  - path: stacks/core
+    name: prod-core
+    terraform_var_files:
+      - ../../environments/prod/common.tfvars.example
+      - ../../environments/prod/core.tfvars.example
+    dependency_paths:
+      - environments/prod/common.tfvars.example
+      - environments/prod/core.tfvars.example
+      - "modules/**"
+      - "stacks/core/**"
+
+  - path: stacks/state-backend
+    name: prod-state-backend
+    terraform_var_files:
+      - ../../environments/prod/common.tfvars.example
+      - ../../environments/prod/state-backend.tfvars.example
+    dependency_paths:
+      - environments/prod/common.tfvars.example
+      - environments/prod/state-backend.tfvars.example
+      - "stacks/state-backend/**"
+
+  - path: stacks/addons
+    name: prod-addons
+    terraform_var_files:
+      - ../../environments/prod/common.tfvars.example
+      - ../../environments/prod/addons.tfvars.example
+    dependency_paths:
+      - environments/prod/common.tfvars.example
+      - environments/prod/addons.tfvars.example
+      - "modules/ingress/**"
+      - "modules/kubernetes-storage/**"
+      - "stacks/addons/**"
