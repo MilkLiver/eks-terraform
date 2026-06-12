@@ -69,9 +69,14 @@ kubernetes_api_skip_tls_verify   = true
 Invoke-Step { & .\scripts\terraform\run.ps1 -Environment $Environment -Stack core -Action init }
 Invoke-Step { & .\scripts\terraform\run.ps1 -Environment $Environment -Stack core -Action validate }
 Invoke-Step { & .\scripts\terraform\run.ps1 -Environment $Environment -Stack core -Action plan -PlanFile $PlanFile }
-$coreApplyArgs = @("-Environment", $Environment, "-Stack", "core", "-Action", "apply", "-PlanFile", $PlanFile)
+$coreApplyArgs = @{
+  Environment = $Environment
+  Stack       = "core"
+  Action      = "apply"
+  PlanFile    = $PlanFile
+}
 if ($ConfirmProduction) {
-  $coreApplyArgs += "-ConfirmProduction"
+  $coreApplyArgs.ConfirmProduction = $true
 }
 Invoke-Step { & .\scripts\terraform\run.ps1 @coreApplyArgs }
 
@@ -109,9 +114,14 @@ try {
   Invoke-Step { & .\scripts\terraform\run.ps1 -Environment $Environment -Stack addons -Action init }
   Invoke-Step { & .\scripts\terraform\run.ps1 -Environment $Environment -Stack addons -Action validate }
   Invoke-Step { & .\scripts\terraform\run.ps1 -Environment $Environment -Stack addons -Action plan -PlanFile $PlanFile -VarFile $addonsVarFile }
-  $addonsApplyArgs = @("-Environment", $Environment, "-Stack", "addons", "-Action", "apply", "-PlanFile", $PlanFile)
+  $addonsApplyArgs = @{
+    Environment = $Environment
+    Stack       = "addons"
+    Action      = "apply"
+    PlanFile    = $PlanFile
+  }
   if ($ConfirmProduction) {
-    $addonsApplyArgs += "-ConfirmProduction"
+    $addonsApplyArgs.ConfirmProduction = $true
   }
   Invoke-Step { & .\scripts\terraform\run.ps1 @addonsApplyArgs }
 }

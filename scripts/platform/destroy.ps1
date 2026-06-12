@@ -112,12 +112,23 @@ try {
   }
 
   if ($addonsVarFile) {
-    $addonsDestroyArgs = @("-Environment", $Environment, "-Stack", "addons", "-Action", "destroy", "-AutoApprove", "-VarFile", $addonsVarFile)
+    $addonsDestroyArgs = @{
+      Environment = $Environment
+      Stack       = "addons"
+      Action      = "destroy"
+      AutoApprove = $true
+      VarFile     = @($addonsVarFile)
+    }
   } else {
-    $addonsDestroyArgs = @("-Environment", $Environment, "-Stack", "addons", "-Action", "destroy", "-AutoApprove")
+    $addonsDestroyArgs = @{
+      Environment = $Environment
+      Stack       = "addons"
+      Action      = "destroy"
+      AutoApprove = $true
+    }
   }
   if ($ConfirmProduction) {
-    $addonsDestroyArgs += "-ConfirmProduction"
+    $addonsDestroyArgs.ConfirmProduction = $true
   }
   Invoke-Step { & .\scripts\terraform\run.ps1 @addonsDestroyArgs }
 }
@@ -127,8 +138,13 @@ finally {
   }
 }
 
-$coreDestroyArgs = @("-Environment", $Environment, "-Stack", "core", "-Action", "destroy", "-AutoApprove")
+$coreDestroyArgs = @{
+  Environment = $Environment
+  Stack       = "core"
+  Action      = "destroy"
+  AutoApprove = $true
+}
 if ($ConfirmProduction) {
-  $coreDestroyArgs += "-ConfirmProduction"
+  $coreDestroyArgs.ConfirmProduction = $true
 }
 Invoke-Step { & .\scripts\terraform\run.ps1 @coreDestroyArgs }

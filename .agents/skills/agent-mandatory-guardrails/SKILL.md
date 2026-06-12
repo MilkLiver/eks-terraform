@@ -91,6 +91,20 @@ Git/GitHub Action was asked about and approved.
 When approval is granted, stage only the intended files. Do not include
 unrelated worktree changes.
 
+Before any approved commit, push, or pull request action in this repository:
+
+1. Run the repository's pre-push safety cleanup workflow, such as
+   `scripts/git/clean-before-push.ps1` on Windows or the matching shell script
+   on Linux, unless the user explicitly approves skipping that exact cleanup.
+2. Verify no real `.tfvars`, Terraform state, plans, kubeconfigs, `.tmp`
+   artifacts, generated reports, real account-specific ARNs, generated IDs, or
+   secrets are staged.
+3. Have the `Code Review & Skill Governance Agent` perform the code review or
+   review pass. The main Codex coordinator must not rely only on its own
+   judgment for the final pre-PR review when an agent review is available.
+4. Report the cleanup and review result before or as part of the final Git/PR
+   summary.
+
 For pull requests whose source branch matches `codex/*`, when the PR has been
 merged and no further adjustments are expected, ask the user whether to delete
 the merged source branch. Branch deletion must be explicitly approved as its own
