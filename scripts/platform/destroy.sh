@@ -104,7 +104,7 @@ EOF
 	fi
 
 	if [[ -n "$admin_role" && "$admin_role" != "None" && "$admin_role" != "null" ]]; then
-		printf 'kubernetes_auth_role_arn         = "%s"\n' "$admin_role" >> "$generated_tfvars"
+		printf 'kubernetes_auth_role_arn         = "%s"\n' "$admin_role" >>"$generated_tfvars"
 	fi
 
 	printf '../../%s\n' "$generated_tfvars"

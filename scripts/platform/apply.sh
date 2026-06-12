@@ -133,7 +133,7 @@ if [[ -n "$project_id" && "$project_id" != "None" && "$project_id" != "null" ]];
 fi
 
 if [[ -n "$admin_role" && "$admin_role" != "None" ]]; then
-	printf 'kubernetes_auth_role_arn         = "%s"\n' "$admin_role" >> "$generated_tfvars"
+	printf 'kubernetes_auth_role_arn         = "%s"\n' "$admin_role" >>"$generated_tfvars"
 fi
 
 ssm_tunnel_args=(
