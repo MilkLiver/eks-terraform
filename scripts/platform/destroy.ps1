@@ -73,7 +73,7 @@ kubernetes_api_skip_tls_verify   = true
   return "../../$path"
 }
 
-function New-TunnelProcessIfPossible {
+function Get-TunnelProcessIfPossible {
   param([object]$Outputs)
 
   if (-not $Outputs -or -not $Outputs.bastion_instance_id -or -not $Outputs.cluster_endpoint) {
@@ -104,7 +104,7 @@ function New-TunnelProcessIfPossible {
 
 $outputs = Get-CoreOutputOrNull
 $addonsVarFile = Write-AddonInputFile -Outputs $outputs
-$tunnel = New-TunnelProcessIfPossible -Outputs $outputs
+$tunnel = Get-TunnelProcessIfPossible -Outputs $outputs
 
 try {
   if ($tunnel) {

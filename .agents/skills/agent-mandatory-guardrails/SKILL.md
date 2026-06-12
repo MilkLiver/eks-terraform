@@ -33,7 +33,8 @@ to these six specialized persistent roles when the task fits their ownership:
 
 Do not give overlapping write ownership to multiple agents in the same task.
 The coordinator integrates results, runs final validation, and performs
-approval-gated Git/GitHub actions only after explicit user approval.
+approval-gated Git and GitHub Actions operations only after explicit user
+approval.
 
 When a task falls under a persistent role's ownership, delegate that work or at
 least a review pass to the responsible agent. The coordinator may make small

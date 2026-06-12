@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-  cat <<'EOF'
+	cat <<'EOF'
 Usage:
   scripts/terraform/run.sh --environment dev --stack core --action plan [options]
 
@@ -32,51 +32,51 @@ extra_args=()
 while [[ $# -gt 0 ]]; do
 	case "$1" in
 	--environment)
-			environment="${2:-}"
-			shift 2
-			;;
+		environment="${2:-}"
+		shift 2
+		;;
 	--stack)
-			stack="${2:-}"
-			shift 2
-			;;
+		stack="${2:-}"
+		shift 2
+		;;
 	--action)
-			action="${2:-}"
-			shift 2
-			;;
+		action="${2:-}"
+		shift 2
+		;;
 	--plan-file)
-			plan_file="${2:-}"
-			shift 2
-			;;
+		plan_file="${2:-}"
+		shift 2
+		;;
 	--var-file)
-			var_files+=("${2:-}")
-			shift 2
-			;;
+		var_files+=("${2:-}")
+		shift 2
+		;;
 	--auto-approve)
-			auto_approve="true"
-			shift
-			;;
+		auto_approve="true"
+		shift
+		;;
 	--confirm-production)
-			confirm_production="true"
-			shift
-			;;
+		confirm_production="true"
+		shift
+		;;
 	--backend-false)
-			backend_false="true"
-			shift
-			;;
+		backend_false="true"
+		shift
+		;;
 	--)
-			shift
-			extra_args+=("$@")
-			break
-			;;
+		shift
+		extra_args+=("$@")
+		break
+		;;
 	-h | --help)
-			usage
-			exit 0
-			;;
+		usage
+		exit 0
+		;;
 	*)
-			echo "Unknown argument: $1" >&2
-			usage >&2
-			exit 2
-			;;
+		echo "Unknown argument: $1" >&2
+		usage >&2
+		exit 2
+		;;
 	esac
 done
 
@@ -86,16 +86,15 @@ if [[ -z "$environment" || -z "$stack" || -z "$action" ]]; then
 fi
 
 case "$environment" in
-	dev|uat|prod)
-		;;
-	*)
-		echo "Unknown environment: $environment" >&2
-		usage >&2
-		exit 2
-		;;
+dev | uat | prod) ;;
+*)
+	echo "Unknown environment: $environment" >&2
+	usage >&2
+	exit 2
+	;;
 esac
 
-if [[ "$environment" == "prod" && ( "$action" == "apply" || "$action" == "destroy" ) ]]; then
+if [[ "$environment" == "prod" && ("$action" == "apply" || "$action" == "destroy") ]]; then
 	if [[ "$confirm_production" != "true" ]]; then
 		echo "Production $action requires --confirm-production." >&2
 		exit 2
@@ -156,38 +155,38 @@ add_var_file_args() {
 }
 
 case "$action" in
-	init)
-		tf_args+=("init")
-		[[ "$backend_false" == "true" ]] && tf_args+=("-backend=false")
-		;;
-	validate)
-		tf_args+=("validate")
-		;;
-	plan)
-		tf_args+=("plan" "-out=$plan_file")
-		add_var_file_args
-		;;
-	apply)
-		tf_args+=("apply")
-		[[ "$auto_approve" == "true" ]] && tf_args+=("-auto-approve")
-		tf_args+=("$plan_file")
-		;;
-	destroy)
-		tf_args+=("destroy")
-		[[ "$auto_approve" == "true" ]] && tf_args+=("-auto-approve")
-		add_var_file_args
-		;;
-	output)
-		tf_args+=("output" "-json")
-		;;
-	state-list)
-		tf_args+=("state" "list")
-		;;
-	*)
-		echo "Unknown action: $action" >&2
-		usage >&2
-		exit 2
-		;;
+init)
+	tf_args+=("init")
+	[[ "$backend_false" == "true" ]] && tf_args+=("-backend=false")
+	;;
+validate)
+	tf_args+=("validate")
+	;;
+plan)
+	tf_args+=("plan" "-out=$plan_file")
+	add_var_file_args
+	;;
+apply)
+	tf_args+=("apply")
+	[[ "$auto_approve" == "true" ]] && tf_args+=("-auto-approve")
+	tf_args+=("$plan_file")
+	;;
+destroy)
+	tf_args+=("destroy")
+	[[ "$auto_approve" == "true" ]] && tf_args+=("-auto-approve")
+	add_var_file_args
+	;;
+output)
+	tf_args+=("output" "-json")
+	;;
+state-list)
+	tf_args+=("state" "list")
+	;;
+*)
+	echo "Unknown action: $action" >&2
+	usage >&2
+	exit 2
+	;;
 esac
 
 tf_args+=("${extra_args[@]}")

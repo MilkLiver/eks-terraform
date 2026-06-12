@@ -9,16 +9,34 @@ confirm_production="false"
 
 while [[ $# -gt 0 ]]; do
 	case "$1" in
-	--environment) environment="${2:-}"; shift 2 ;;
-	--profile) profile="${2:-}"; shift 2 ;;
-	--region) region="${2:-}"; shift 2 ;;
-	--local-port) local_port="${2:-}"; shift 2 ;;
-	--confirm-production) confirm_production="true"; shift ;;
+	--environment)
+		environment="${2:-}"
+		shift 2
+		;;
+	--profile)
+		profile="${2:-}"
+		shift 2
+		;;
+	--region)
+		region="${2:-}"
+		shift 2
+		;;
+	--local-port)
+		local_port="${2:-}"
+		shift 2
+		;;
+	--confirm-production)
+		confirm_production="true"
+		shift
+		;;
 	-h | --help)
-			echo "Usage: scripts/platform/destroy.sh [--environment dev|uat|prod] [--profile PROFILE] [--region REGION] [--confirm-production]"
-			exit 0
-			;;
-	*) echo "Unknown argument: $1" >&2; exit 2 ;;
+		echo "Usage: scripts/platform/destroy.sh [--environment dev|uat|prod] [--profile PROFILE] [--region REGION] [--confirm-production]"
+		exit 0
+		;;
+	*)
+		echo "Unknown argument: $1" >&2
+		exit 2
+		;;
 	esac
 done
 
@@ -28,12 +46,11 @@ if [[ -n "$profile" ]]; then
 fi
 
 case "$environment" in
-	dev|uat|prod)
-		;;
-	*)
-		echo "Unknown environment: $environment" >&2
-		exit 2
-		;;
+dev | uat | prod) ;;
+*)
+	echo "Unknown environment: $environment" >&2
+	exit 2
+	;;
 esac
 
 if [[ "$environment" == "prod" && "$confirm_production" != "true" ]]; then
@@ -63,7 +80,7 @@ write_addons_tfvars() {
 
 	generated_tfvars="environments/$environment/addons.generated.tfvars"
 	mkdir -p "$(dirname "$generated_tfvars")"
-  cat > "$generated_tfvars" <<EOF
+	cat >"$generated_tfvars" <<EOF
 cluster_name              = "$cluster_name"
 vpc_id                    = "$vpc_id"
 cluster_oidc_provider_arn = "$oidc_arn"
@@ -82,7 +99,7 @@ EOF
 				done = 1
 			}
 			{ print }
-		' "$generated_tfvars" > "$temp_tfvars"
+		' "$generated_tfvars" >"$temp_tfvars"
 		mv "$temp_tfvars" "$generated_tfvars"
 	fi
 
