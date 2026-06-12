@@ -11,7 +11,7 @@ Terraform state must be safe for multiple engineers and CI/CD runners. This proj
 - S3 public access block and bucket-owner-enforced object ownership
 
 Terraform's S3 backend now supports native state locking with `use_lockfile = true`. DynamoDB-based locking is deprecated in Terraform's S3 backend and should only be kept temporarily when migrating older Terraform versions.
-This project does not create a DynamoDB lock table. New environments should use local state by default or S3 with native lock files when shared state is required.
+This project does not create a DynamoDB lock table. New environments should use local state by default or S3 with native lockfiles when shared state is required.
 
 ## Important Terraform Limitation
 
@@ -90,7 +90,7 @@ That skips creating S3 and KMS resources in the bootstrap stack. Existing `core`
 - Restrict state bucket access with `allowed_principal_arns` when IAM principals are known.
 - Keep S3 versioning enabled.
 - Use `use_lockfile = true` for S3-native locking.
-- Grant `s3:GetObject`, `s3:PutObject`, and `s3:DeleteObject` on `*.tflock` lock files.
+- Grant `s3:GetObject`, `s3:PutObject`, and `s3:DeleteObject` on `*.tflock` lockfiles.
 - Do not commit `backend.hcl` if it contains account-specific values.
 - Do not store secrets directly in Terraform variables or outputs.
 

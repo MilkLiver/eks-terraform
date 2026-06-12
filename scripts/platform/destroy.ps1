@@ -2,7 +2,8 @@ param(
   [ValidateSet("dev", "uat", "prod")]
   [string]$Environment = "dev",
 
-  [string]$Profile,
+  [Alias("Profile")]
+  [string]$AwsProfile,
   [string]$Region = "ap-northeast-1",
   [int]$LocalPort = 9443,
   [switch]$ConfirmProduction
@@ -10,10 +11,11 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-if ($Profile) {
-  $env:AWS_PROFILE = $Profile
+if ($AwsProfile) {
+  $env:AWS_PROFILE = $AwsProfile
 }
 $env:AWS_REGION = $Region
+$localTunnelPort = $LocalPort
 
 if ($Environment -eq "prod" -and -not $ConfirmProduction) {
   throw "Production destroy requires -ConfirmProduction."
@@ -39,7 +41,7 @@ function Get-CoreOutputOrNull {
   return $null
 }
 
-function Write-AddonsTfvars {
+function Write-AddonInputFile {
   param([object]$Outputs)
 
   if (-not $Outputs -or -not $Outputs.cluster_endpoint) {
@@ -54,7 +56,7 @@ cluster_oidc_provider_arn = "$($Outputs.cluster_oidc_provider_arn.value)"
 cluster_oidc_provider_url = "$($Outputs.cluster_oidc_provider_url.value)"
 efs_file_system_id        = "$($Outputs.efs_file_system_id.value)"
 
-kubernetes_api_endpoint_override = "https://127.0.0.1:$LocalPort"
+kubernetes_api_endpoint_override = "https://127.0.0.1:$localTunnelPort"
 kubernetes_api_skip_tls_verify   = true
 "@
 
@@ -71,7 +73,7 @@ kubernetes_api_skip_tls_verify   = true
   return "../../$path"
 }
 
-function Start-TunnelIfPossible {
+function New-TunnelProcessIfPossible {
   param([object]$Outputs)
 
   if (-not $Outputs -or -not $Outputs.bastion_instance_id -or -not $Outputs.cluster_endpoint) {
@@ -89,20 +91,20 @@ function Start-TunnelIfPossible {
     "-File", "scripts/aws/start-eks-ssm-tunnel.ps1",
     "-BastionInstanceId", $bastionId,
     "-EksEndpointHost", $endpointHost,
-    "-LocalPort", "$LocalPort",
+    "-LocalPort", "$localTunnelPort",
     "-Region", $Region,
     "-LogDirectory", $tunnelLogDir
   )
-  if ($Profile) {
-    $tunnelArgs += @("-Profile", $Profile)
+  if ($AwsProfile) {
+    $tunnelArgs += @("-Profile", $AwsProfile)
   }
 
   return Start-Process -FilePath "powershell" -ArgumentList $tunnelArgs -PassThru -WindowStyle Hidden
 }
 
 $outputs = Get-CoreOutputOrNull
-$addonsVarFile = Write-AddonsTfvars -Outputs $outputs
-$tunnel = Start-TunnelIfPossible -Outputs $outputs
+$addonsVarFile = Write-AddonInputFile -Outputs $outputs
+$tunnel = New-TunnelProcessIfPossible -Outputs $outputs
 
 try {
   if ($tunnel) {

@@ -90,7 +90,7 @@ if ($VarFile.Count -gt 0) {
   }
 }
 
-function Add-VarFileArgs {
+function Add-VarFileArgument {
   foreach ($file in $effectiveVarFiles) {
     $script:terraformArgs += "-var-file=$file"
   }
@@ -110,7 +110,7 @@ switch ($Action) {
   }
   "plan" {
     $terraformArgs += @("plan", "-out=$PlanFile")
-    Add-VarFileArgs
+    Add-VarFileArgument
   }
   "apply" {
     $terraformArgs += "apply"
@@ -124,7 +124,7 @@ switch ($Action) {
     if ($AutoApprove) {
       $terraformArgs += "-auto-approve"
     }
-    Add-VarFileArgs
+    Add-VarFileArgument
   }
   "output" {
     $terraformArgs += @("output", "-json")
@@ -136,5 +136,5 @@ switch ($Action) {
 
 $terraformArgs += $ExtraArgs
 
-Write-Host "terraform $($terraformArgs -join ' ')"
+Write-Output "terraform $($terraformArgs -join ' ')"
 terraform @terraformArgs

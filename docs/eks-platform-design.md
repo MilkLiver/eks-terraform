@@ -263,7 +263,7 @@ module "orders_api_parameter_access" {
 Deployment commands are intentionally separated from environment directories:
 
 - `stacks/<stack>` stores the single Terraform root module for each stack.
-- `environments/<env>/<stack>.tfvars` stores environment inputs and is ignored by git.
+- `environments/<env>/<stack>.tfvars` stores environment inputs and is ignored by Git.
 - `environments/<env>/common.tfvars.example` stores shared environment values.
 - `environments/<env>/<stack>.tfvars.example` stores reusable stack examples.
 - `scripts/terraform/run.ps1` and `scripts/terraform/run.sh` provide the common `init`, `validate`, `plan`, `apply`, `destroy`, `output`, and `state-list` entrypoint.
@@ -505,4 +505,4 @@ These commands require explicit approval before execution:
 environments/dev
   Environment input files only, such as common.tfvars.example,
   core.tfvars.example, addons.tfvars.example, and
-  state-backend.tfvars.example. Real .tfvars files are git ignored.
+  state-backend.tfvars.example. Real .tfvars files are Git ignored.

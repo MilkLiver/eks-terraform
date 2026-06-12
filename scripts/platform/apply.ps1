@@ -2,7 +2,8 @@ param(
   [ValidateSet("dev", "uat", "prod")]
   [string]$Environment = "dev",
 
-  [string]$Profile,
+  [Alias("Profile")]
+  [string]$AwsProfile,
   [string]$Region = "ap-northeast-1",
   [string]$PlanFile = "tfplan",
   [int]$LocalPort = 9443,
@@ -12,8 +13,8 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-if ($Profile) {
-  $env:AWS_PROFILE = $Profile
+if ($AwsProfile) {
+  $env:AWS_PROFILE = $AwsProfile
 }
 $env:AWS_REGION = $Region
 
@@ -37,11 +38,10 @@ function Get-CoreOutput {
   return $json
 }
 
-function Write-AddonsTfvars {
+function Write-AddonInputFile {
   param([object]$Outputs)
 
   $path = "environments/$Environment/addons.generated.tfvars"
-  $endpoint = [uri]$Outputs.cluster_endpoint.value
 $content = @"
 cluster_name              = "$($Outputs.cluster_name.value)"
 vpc_id                    = "$($Outputs.vpc_id.value)"
@@ -76,12 +76,12 @@ if ($ConfirmProduction) {
 Invoke-Step { & .\scripts\terraform\run.ps1 @coreApplyArgs }
 
 if ($SkipAddons) {
-  Write-Host "Core apply completed. Addons apply skipped."
+  Write-Output "Core apply completed. Addons apply skipped."
   exit 0
 }
 
 $outputs = Get-CoreOutput
-$addonsVarFile = Write-AddonsTfvars -Outputs $outputs
+$addonsVarFile = Write-AddonInputFile -Outputs $outputs
 $endpointHost = ([uri]$outputs.cluster_endpoint.value).Host
 $bastionId = $outputs.bastion_instance_id.value
 
@@ -98,8 +98,8 @@ $tunnelArgs = @(
   "-Region", $Region,
   "-LogDirectory", $tunnelLogDir
 )
-if ($Profile) {
-  $tunnelArgs += @("-Profile", $Profile)
+if ($AwsProfile) {
+  $tunnelArgs += @("-Profile", $AwsProfile)
 }
 
 $tunnel = Start-Process -FilePath "powershell" -ArgumentList $tunnelArgs -PassThru -WindowStyle Hidden

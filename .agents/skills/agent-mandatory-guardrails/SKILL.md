@@ -51,8 +51,8 @@ Examples:
 
 - If the user approves `commit` and `push`, that approval does not include
   creating, updating, merging, or closing a pull request.
-- If the user approves reading GitHub checks, that approval does not include
-  rerunning workflows, changing branch protection, or merging.
+- If the user approves reading GitHub Actions checks, that approval does not
+  include rerunning workflows, changing branch protection, or merging.
 - If the user approves Terraform `plan`, that approval does not include
   Terraform `apply`, `destroy`, import, state changes, or AWS CLI mutation.
 
