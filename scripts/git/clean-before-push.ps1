@@ -18,6 +18,7 @@ function Assert-RepoPath {
 }
 
 function Remove-RepoItem {
+  [CmdletBinding(SupportsShouldProcess)]
   param([string]$Path)
 
   $fullPath = Assert-RepoPath -Path (Join-Path $repoRoot $Path)
@@ -27,14 +28,15 @@ function Remove-RepoItem {
 
   $displayPath = Resolve-Path -LiteralPath $fullPath -Relative
   if ($WhatIf) {
-    Write-Host "Would remove $displayPath"
-  } else {
+    Write-Output "Would remove $displayPath"
+  } elseif ($PSCmdlet.ShouldProcess($displayPath, "Remove local generated artifact")) {
     Remove-Item -LiteralPath $fullPath -Recurse -Force
-    Write-Host "Removed $displayPath"
+    Write-Output "Removed $displayPath"
   }
 }
 
 function Remove-RepoPattern {
+  [CmdletBinding(SupportsShouldProcess)]
   param([string]$Pattern)
 
   $searchPath = Join-Path $repoRoot $Pattern
@@ -46,10 +48,10 @@ function Remove-RepoPattern {
     $fullPath = Assert-RepoPath -Path $_.FullName
     $displayPath = Resolve-Path -LiteralPath $fullPath -Relative
     if ($WhatIf) {
-      Write-Host "Would remove $displayPath"
-    } else {
+      Write-Output "Would remove $displayPath"
+    } elseif ($PSCmdlet.ShouldProcess($displayPath, "Remove local generated artifact")) {
       Remove-Item -LiteralPath $fullPath -Recurse -Force
-      Write-Host "Removed $displayPath"
+      Write-Output "Removed $displayPath"
     }
   }
 }
@@ -90,4 +92,4 @@ if ($trackedSensitive) {
   exit 1
 }
 
-Write-Host "Pre-push local artifact cleanup completed."
+Write-Output "Pre-push local artifact cleanup completed."
