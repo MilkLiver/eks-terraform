@@ -74,7 +74,6 @@ if [[ "$skip_addons" == "true" ]]; then
 fi
 
 cluster_name="$(core_output cluster_name)"
-project="$(core_output project)"
 project_id="$(optional_core_output project_id)"
 vpc_id="$(core_output vpc_id)"
 oidc_arn="$(core_output cluster_oidc_provider_arn)"
