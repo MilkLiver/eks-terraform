@@ -67,6 +67,14 @@ variable "kubernetes_auth_role_arn" {
 
 variable "tags" {
   type        = map(string)
-  description = "Additional tags."
+  description = "Additional AWS tags. Reserved keys are managed by the stack and must not be set here: Project, ProjectId, Environment, ManagedBy."
   default     = {}
+
+  validation {
+    condition = length(setintersection(
+      keys(var.tags),
+      ["Project", "ProjectId", "Environment", "ManagedBy"]
+    )) == 0
+    error_message = "tags must not include reserved keys: Project, ProjectId, Environment, ManagedBy."
+  }
 }

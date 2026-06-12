@@ -1,15 +1,6 @@
-aws_region  = "ap-northeast-1"
-project     = "eks-platform"
 project_id  = "EKS-PLATFORM-DEV"
-environment = "dev"
 vpc_cidr    = "10.40.0.0/16"
 kubernetes_version = "1.35"
-
-# Additional AWS tags applied to taggable resources. These can override standard tags if needed.
-tags = {
-  Owner      = "platform-team"
-  CostCenter = "engineering"
-}
 
 # At least two AZs are required. Leave empty to use the first three available AZs in the region.
 availability_zones = []

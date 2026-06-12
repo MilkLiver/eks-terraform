@@ -1,18 +1,25 @@
 param(
-  [ValidateSet("dev")]
+  [ValidateSet("dev", "uat", "prod")]
   [string]$Environment = "dev",
 
-  [string]$Profile,
+  [Alias("Profile")]
+  [string]$AwsProfile,
   [string]$Region = "ap-northeast-1",
-  [int]$LocalPort = 9443
+  [int]$LocalPort = 9443,
+  [switch]$ConfirmProduction
 )
 
 $ErrorActionPreference = "Stop"
 
-if ($Profile) {
-  $env:AWS_PROFILE = $Profile
+if ($AwsProfile) {
+  $env:AWS_PROFILE = $AwsProfile
 }
 $env:AWS_REGION = $Region
+$localTunnelPort = $LocalPort
+
+if ($Environment -eq "prod" -and -not $ConfirmProduction) {
+  throw "Production destroy requires -ConfirmProduction."
+}
 
 function Invoke-Step {
   param([scriptblock]$Script)
@@ -34,7 +41,7 @@ function Get-CoreOutputOrNull {
   return $null
 }
 
-function Write-AddonsTfvars {
+function Write-AddonInputFile {
   param([object]$Outputs)
 
   if (-not $Outputs -or -not $Outputs.cluster_endpoint) {
@@ -43,22 +50,18 @@ function Write-AddonsTfvars {
 
   $path = "environments/$Environment/addons.generated.tfvars"
 $content = @"
-aws_region  = "$Region"
-project     = "$($Outputs.project.value)"
-environment = "$Environment"
-
 cluster_name              = "$($Outputs.cluster_name.value)"
 vpc_id                    = "$($Outputs.vpc_id.value)"
 cluster_oidc_provider_arn = "$($Outputs.cluster_oidc_provider_arn.value)"
 cluster_oidc_provider_url = "$($Outputs.cluster_oidc_provider_url.value)"
 efs_file_system_id        = "$($Outputs.efs_file_system_id.value)"
 
-kubernetes_api_endpoint_override = "https://127.0.0.1:$LocalPort"
+kubernetes_api_endpoint_override = "https://127.0.0.1:$localTunnelPort"
 kubernetes_api_skip_tls_verify   = true
 "@
 
   if ($Outputs.project_id -and $Outputs.project_id.value) {
-    $content = $content -replace "environment = `"$Environment`"", "project_id  = `"$($Outputs.project_id.value)`"$([Environment]::NewLine)environment = `"$Environment`""
+    $content = "project_id  = `"$($Outputs.project_id.value)`"$([Environment]::NewLine)" + $content
   }
 
   if ($Outputs.cluster_admin_role_arn -and $Outputs.cluster_admin_role_arn.value) {
@@ -70,7 +73,7 @@ kubernetes_api_skip_tls_verify   = true
   return "../../$path"
 }
 
-function Start-TunnelIfPossible {
+function Get-TunnelProcessIfPossible {
   param([object]$Outputs)
 
   if (-not $Outputs -or -not $Outputs.bastion_instance_id -or -not $Outputs.cluster_endpoint) {
@@ -88,20 +91,20 @@ function Start-TunnelIfPossible {
     "-File", "scripts/aws/start-eks-ssm-tunnel.ps1",
     "-BastionInstanceId", $bastionId,
     "-EksEndpointHost", $endpointHost,
-    "-LocalPort", "$LocalPort",
+    "-LocalPort", "$localTunnelPort",
     "-Region", $Region,
     "-LogDirectory", $tunnelLogDir
   )
-  if ($Profile) {
-    $tunnelArgs += @("-Profile", $Profile)
+  if ($AwsProfile) {
+    $tunnelArgs += @("-Profile", $AwsProfile)
   }
 
   return Start-Process -FilePath "powershell" -ArgumentList $tunnelArgs -PassThru -WindowStyle Hidden
 }
 
 $outputs = Get-CoreOutputOrNull
-$addonsVarFile = Write-AddonsTfvars -Outputs $outputs
-$tunnel = Start-TunnelIfPossible -Outputs $outputs
+$addonsVarFile = Write-AddonInputFile -Outputs $outputs
+$tunnel = Get-TunnelProcessIfPossible -Outputs $outputs
 
 try {
   if ($tunnel) {
@@ -109,10 +112,14 @@ try {
   }
 
   if ($addonsVarFile) {
-    Invoke-Step { & .\scripts\terraform\run.ps1 -Environment $Environment -Stack addons -Action destroy -AutoApprove -VarFile $addonsVarFile }
+    $addonsDestroyArgs = @("-Environment", $Environment, "-Stack", "addons", "-Action", "destroy", "-AutoApprove", "-VarFile", $addonsVarFile)
   } else {
-    Invoke-Step { & .\scripts\terraform\run.ps1 -Environment $Environment -Stack addons -Action destroy -AutoApprove }
+    $addonsDestroyArgs = @("-Environment", $Environment, "-Stack", "addons", "-Action", "destroy", "-AutoApprove")
   }
+  if ($ConfirmProduction) {
+    $addonsDestroyArgs += "-ConfirmProduction"
+  }
+  Invoke-Step { & .\scripts\terraform\run.ps1 @addonsDestroyArgs }
 }
 finally {
   if ($tunnel) {
@@ -120,4 +127,8 @@ finally {
   }
 }
 
-Invoke-Step { & .\scripts\terraform\run.ps1 -Environment $Environment -Stack core -Action destroy -AutoApprove }
+$coreDestroyArgs = @("-Environment", $Environment, "-Stack", "core", "-Action", "destroy", "-AutoApprove")
+if ($ConfirmProduction) {
+  $coreDestroyArgs += "-ConfirmProduction"
+}
+Invoke-Step { & .\scripts\terraform\run.ps1 @coreDestroyArgs }
